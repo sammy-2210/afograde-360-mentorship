@@ -204,6 +204,10 @@ export interface ConfirmedRegistration {
   expectedAmountNgn: number;
   recordedAtLagos: string;
   recoveryToken?: string;
+  /** Staff-maintained sheet status: Pending | Paid | Amount Mismatch | Rejected. */
+  paymentStatus?: string;
+  /** Staff-maintained sheet status, e.g. Not Granted | Granted. */
+  accessStatus?: string;
   bankDetails: BankTransferDetails;
 }
 

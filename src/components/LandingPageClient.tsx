@@ -26,7 +26,10 @@ export function LandingPageClient() {
     <>
       <Header />
       <main id="main-content" tabIndex={-1}>
-        <HeroSection uiState={controller.machine.uiState} />
+        <HeroSection
+          uiState={controller.machine.uiState}
+          paymentStatus={controller.machine.confirmedRegistration?.paymentStatus}
+        />
         <ObjectivesSection />
         <BenefitsSection />
         <TrackRecordSection

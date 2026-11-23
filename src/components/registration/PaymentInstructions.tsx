@@ -20,14 +20,29 @@ interface PaymentInstructionsProps {
  * Verified Post-Registration Payment Instructions (PRD Section 12.1–12.4)
  *
  * Strictly rendered ONLY after confirmed server registration or verified recovery.
- * Never claims payment has been received or verified.
+ * Shows payment as confirmed ONLY when AFOGRADE staff have set the sheet's
+ * Payment Status to "Paid" (returned by the server as paymentStatus).
  */
+
+type PaymentState = "paid" | "mismatch" | "rejected" | "pending";
+
+function toPaymentState(status: string | undefined): PaymentState {
+  const s = (status ?? "").trim().toLowerCase();
+  if (s === "paid") return "paid";
+  if (s === "amount mismatch") return "mismatch";
+  if (s === "rejected") return "rejected";
+  return "pending";
+}
 export function PaymentInstructions({
   registration,
   sessionMinutes,
   onStartNewConfirmed,
 }: PaymentInstructionsProps) {
   const [confirmingNew, setConfirmingNew] = useState(false);
+  const paymentState = toPaymentState(registration.paymentStatus);
+  const isPaid = paymentState === "paid";
+  const accessGranted =
+    (registration.accessStatus ?? "").trim().toLowerCase() === "granted";
 
   const handleCancelToOverview = () => {
     trackEvent("payment_cancelled", { plan_id: registration.planId });
@@ -37,24 +52,68 @@ export function PaymentInstructions({
 
   return (
     <div className={styles.paymentContainer}>
-      <div className={`${styles.banner} ${styles.bannerInfo}`}>
-        <h3
-          id="registration-active-heading"
-          tabIndex={-1}
-          className={styles.bannerTitle}
-        >
-          <CheckCircleIcon />
-          <span>
-            Registration Recorded for {registration.firstName} (Payment Pending)
-          </span>
-        </h3>
-        <p className="type-body-medium">
-          Your registration has been recorded. Payment is not confirmed until
-          AFOGRADE verifies the transfer. The {sessionMinutes}-minute period
-          applies only to this device’s payment-screen restoration; it is not a
-          payment deadline.
-        </p>
-      </div>
+      {isPaid ? (
+        <div className={`${styles.banner} ${styles.bannerSuccess}`} role="status">
+          <h3
+            id="registration-active-heading"
+            tabIndex={-1}
+            className={styles.bannerTitle}
+          >
+            <CheckCircleIcon />
+            <span>Payment Confirmed for {registration.firstName}</span>
+          </h3>
+          <p className="type-body-medium">
+            AFOGRADE has verified your transfer of{" "}
+            <strong>{formatNaira(registration.expectedAmountNgn)}</strong>. You do
+            not need to pay again.{" "}
+            {accessGranted
+              ? "Your class group access has been granted; check your WhatsApp for the links."
+              : "Your class group access will be sent to your WhatsApp shortly."}
+          </p>
+        </div>
+      ) : paymentState === "mismatch" || paymentState === "rejected" ? (
+        <div className={`${styles.banner} ${styles.bannerWarning}`} role="alert">
+          <h3
+            id="registration-active-heading"
+            tabIndex={-1}
+            className={styles.bannerTitle}
+          >
+            <AlertTriangleIcon />
+            <span>
+              {paymentState === "mismatch"
+                ? `Payment Amount Mismatch for ${registration.firstName}`
+                : `Payment Not Verified for ${registration.firstName}`}
+            </span>
+          </h3>
+          <p className="type-body-medium">
+            {paymentState === "mismatch"
+              ? `AFOGRADE received a transfer that does not match the expected ${formatNaira(registration.expectedAmountNgn)}.`
+              : "AFOGRADE could not verify a transfer for this registration."}{" "}
+            Please message AFOGRADE on WhatsApp with your Registration ID and
+            transfer receipt so staff can resolve it.
+          </p>
+        </div>
+      ) : (
+        <div className={`${styles.banner} ${styles.bannerInfo}`}>
+          <h3
+            id="registration-active-heading"
+            tabIndex={-1}
+            className={styles.bannerTitle}
+          >
+            <CheckCircleIcon />
+            <span>
+              Registration Recorded for {registration.firstName} (Payment Pending)
+            </span>
+          </h3>
+          <p className="type-body-medium">
+            Your registration has been recorded. Payment is not confirmed until
+            AFOGRADE verifies the transfer. If you have already paid and sent
+            your proof, staff will update this status after checking the bank
+            account. The {sessionMinutes}-minute period applies only to this
+            device’s payment-screen restoration; it is not a payment deadline.
+          </p>
+        </div>
+      )}
 
       <CopyField
         label="Your Unique Registration ID (Save or Screenshot This Now)"
@@ -68,7 +127,9 @@ export function PaymentInstructions({
           <span className={styles.summaryValue}>{registration.planName}</span>
         </div>
         <div className={styles.summaryItem}>
-          <span className={styles.summaryLabel}>Exact Transfer Amount</span>
+          <span className={styles.summaryLabel}>
+            {isPaid ? "Amount Paid" : "Exact Transfer Amount"}
+          </span>
           <span className={styles.summaryAmount}>
             {formatNaira(registration.expectedAmountNgn)}
           </span>
@@ -91,6 +152,18 @@ export function PaymentInstructions({
         ) : null}
       </div>
 
+      {isPaid ? (
+        <div>
+          <WhatsAppCta
+            intent="general_enquiry"
+            label="Message AFOGRADE on WhatsApp"
+            variant="whatsapp"
+            fullWidth
+            ctaLocation="payment_screen_paid"
+          />
+        </div>
+      ) : (
+      <>
       <div className={styles.bankCard} aria-label="Official bank transfer details">
         <h4 className="type-title-large">Official Bank Transfer Account</h4>
         <div className={styles.bankMetaRow}>
@@ -175,6 +248,8 @@ export function PaymentInstructions({
           access instructions.
         </p>
       </div>
+      </>
+      )}
 
       {confirmingNew ? (
         <div className={`${styles.banner} ${styles.bannerWarning}`} role="alert">

@@ -806,7 +806,9 @@ function hasRecentDuplicate_(ss, phonePlanFingerprint) {
 
 function lookupRegistrationById_(regSheet, regId, cfg) {
   if (regSheet.getLastRow() < 2) return null;
-  var rows = regSheet.getRange(2, 1, regSheet.getLastRow() - 1, 14).getValues();
+  // Read through column 18 so the staff-maintained Payment Status (15) and
+  // Access Status (18) reach the student's payment screen.
+  var rows = regSheet.getRange(2, 1, regSheet.getLastRow() - 1, 18).getValues();
   for (var i = rows.length - 1; i >= 0; i--) {
     if (String(rows[i][0]) === regId) {
       var fullName = String(rows[i][2] || "Candidate");
@@ -821,6 +823,8 @@ function lookupRegistrationById_(regSheet, regId, cfg) {
         accessEndLabel: String(rows[i][12]),
         expectedAmountNgn: Number(rows[i][13]),
         recordedAtLagos: String(rows[i][1]),
+        paymentStatus: String(rows[i][14] || "Pending").trim(),
+        accessStatus: String(rows[i][17] || "Not Granted").trim(),
         bankDetails: cfg.bankDetails
       };
     }

@@ -139,6 +139,14 @@ function parseConfirmedRegistration(raw: unknown): ConfirmedRegistration | null 
       typeof raw.recoveryToken === "string" && raw.recoveryToken.trim()
         ? raw.recoveryToken.trim()
         : undefined,
+    paymentStatus:
+      typeof raw.paymentStatus === "string" && raw.paymentStatus.trim()
+        ? raw.paymentStatus.trim().slice(0, 40)
+        : undefined,
+    accessStatus:
+      typeof raw.accessStatus === "string" && raw.accessStatus.trim()
+        ? raw.accessStatus.trim().slice(0, 40)
+        : undefined,
     bankDetails: {
       bankName:
         rawBank && typeof rawBank.bankName === "string" && rawBank.bankName.trim()

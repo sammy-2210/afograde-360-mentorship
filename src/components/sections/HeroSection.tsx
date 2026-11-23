@@ -15,6 +15,8 @@ import styles from "./Sections.module.css";
 
 interface HeroSectionProps {
   uiState: RegistrationUiState;
+  /** Sheet Payment Status for the registration on screen, if any. */
+  paymentStatus?: string;
 }
 
 const HERO_STUDY_IMAGES = [
@@ -28,7 +30,10 @@ const HERO_STUDY_IMAGES = [
   },
 ];
 
-function getHeroStatusLabel(uiState: RegistrationUiState): {
+function getHeroStatusLabel(
+  uiState: RegistrationUiState,
+  paymentStatus?: string
+): {
   text: string;
   isLiveOpen: boolean;
 } {
@@ -39,7 +44,9 @@ function getHeroStatusLabel(uiState: RegistrationUiState): {
     case "duplicate_confirmation":
       return { text: "Online Registration Open", isLiveOpen: true };
     case "payment":
-      return { text: "Registration Recorded: Transfer Pending", isLiveOpen: true };
+      return (paymentStatus ?? "").trim().toLowerCase() === "paid"
+        ? { text: "Payment Confirmed", isLiveOpen: true }
+        : { text: "Registration Recorded: Transfer Pending", isLiveOpen: true };
     case "not_open":
       return { text: "Registration Opening Soon", isLiveOpen: false };
     case "paused":
@@ -53,8 +60,8 @@ function getHeroStatusLabel(uiState: RegistrationUiState): {
   }
 }
 
-export function HeroSection({ uiState }: HeroSectionProps) {
-  const statusInfo = getHeroStatusLabel(uiState);
+export function HeroSection({ uiState, paymentStatus }: HeroSectionProps) {
+  const statusInfo = getHeroStatusLabel(uiState, paymentStatus);
   const [activeSlide, setActiveSlide] = useState(0);
 
   useEffect(() => {

@@ -781,3 +781,9 @@
   border-radius: 14px;
   background: #f6fbf6;
 }
+
+.bannerSuccess {
+  background-color: #e8f7ea;
+  border-color: #1e8e3e;
+  color: #0a3d14;
+}

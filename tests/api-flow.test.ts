@@ -156,5 +156,46 @@ describe("Apps Script Client Protocol & Error/Recovery Handling (Simulated HTTP 
 
     delete process.env.NEXT_PUBLIC_APPS_SCRIPT_URL;
   });
+
+  it("passes the staff-set Payment Status and Access Status through to the payment screen", async () => {
+    process.env.NEXT_PUBLIC_APPS_SCRIPT_URL =
+      "https://script.google.com/macros/s/AKfycbTestDeploymentId/exec";
+    const apiMod = await import(`../src/lib/api.ts?paid=${Date.now()}`);
+
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          data: {
+            registrationId: "AFO-2027-00007",
+            firstName: "Ada",
+            planId: "plan-4m",
+            planName: "4-Month Full Series Plan",
+            months: 4,
+            coveredCyclesLabel: "Cycles 1–4",
+            accessEndLabel: "31 March 2027",
+            expectedAmountNgn: 6000,
+            recordedAtLagos: "2026-11-20 10:00:00",
+            paymentStatus: "Paid",
+            accessStatus: "Granted",
+            bankDetails: {
+              bankName: "Kuda Bank",
+              accountName: "AFOGRADE TUTORIALS AND EDUSERVICES",
+              accountNumber: "3003920115",
+            },
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+
+    const result = await apiMod.recoverRegistrationStatus({
+      action: "status",
+      registrationId: "AFO-2027-00007",
+      recoveryToken: "rec_token_example_123",
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.data.paymentStatus, "Paid");
+    assert.equal(result.data.accessStatus, "Granted");
+  });
 });
 
