@@ -228,14 +228,16 @@ export const SCHEDULE_CONFIG = {
   lateMonthlyFeeNgn: 2500,
   /** Minimum plan length offered on the site (the 1-month plan was withdrawn). */
   minimumPlanMonths: 2,
-  registrationDeadlineLabel: "Sunday, 22 November 2026 at 11:59 PM",
+  registrationDeadlineLabel: "Wednesday, 25 November 2026 at 11:59 PM",
+  /** Shown beside the deadline while an extension is running; "" hides it. */
+  registrationExtensionLabel: "Final Extension",
   /**
    * Same moment as registrationDeadlineLabel, in Lagos time (WAT, UTC+1).
    * The form closes itself at this moment. To reopen or extend, move this
    * (and the label above) to the new date, and set REGISTRATION_DEADLINE_ISO
    * in the Apps Script Settings sheet to the same value.
    */
-  registrationDeadlineIso: "2026-11-22T23:59:00+01:00",
+  registrationDeadlineIso: "2026-11-25T23:59:00+01:00",
   timetableStatus: "Class timetable: To be announced prior to cycle kick-off.",
   workingRegistrationOpeningLabel: LAUNCH_GATES.registrationWindow.approved
     ? "9 November 2026"
@@ -272,7 +274,9 @@ export function isRegistrationDeadlinePassed(nowMs: number = Date.now()): boolea
   return nowMs >= Date.parse(SCHEDULE_CONFIG.registrationDeadlineIso);
 }
 
-export const REGISTRATION_DEADLINE_CLOSED_MESSAGE = `Online registration closed on ${SCHEDULE_CONFIG.registrationDeadlineLabel}. If AFOGRADE announces an extension, this form will reopen here.`;
+export const REGISTRATION_DEADLINE_CLOSED_MESSAGE = SCHEDULE_CONFIG.registrationExtensionLabel
+  ? `The ${SCHEDULE_CONFIG.registrationExtensionLabel.toLowerCase()} for online registration closed on ${SCHEDULE_CONFIG.registrationDeadlineLabel}. Contact AFOGRADE on WhatsApp for enquiries.`
+  : `Online registration closed on ${SCHEDULE_CONFIG.registrationDeadlineLabel}. If AFOGRADE announces an extension, this form will reopen here.`;
 
 /**
  * Plans shown on the site: hides anything shorter than the minimum plan length

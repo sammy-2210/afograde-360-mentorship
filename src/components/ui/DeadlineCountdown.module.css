@@ -99,3 +99,8 @@
     font-size: 1.125rem;
   }
 }
+
+.label {
+  max-width: 7.5em;
+  line-height: 1.2;
+}

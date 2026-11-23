@@ -124,6 +124,11 @@ export function HeroSection({ uiState }: HeroSectionProps) {
           </p>
 
           <p className={styles.heroDeadline}>
+            {SCHEDULE_CONFIG.registrationExtensionLabel ? (
+              <span className={styles.heroExtensionTag}>
+                {SCHEDULE_CONFIG.registrationExtensionLabel}
+              </span>
+            ) : null}
             <strong>Registration closes:</strong>{" "}
             {SCHEDULE_CONFIG.registrationDeadlineLabel}
           </p>

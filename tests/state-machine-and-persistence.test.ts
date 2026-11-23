@@ -127,8 +127,8 @@ describe("Registration State Machine, Idempotency & 30-Minute Session Persistenc
 
   it("detects the registration deadline to the second", () => {
     const deadlineMs = Date.parse(SCHEDULE_CONFIG.registrationDeadlineIso);
-    // 22 Nov 2026 23:59 in Lagos is 22:59 UTC.
-    assert.equal(new Date(deadlineMs).toISOString(), "2026-11-22T22:59:00.000Z");
+    // Wed 25 Nov 2026 23:59 in Lagos (final extension) is 22:59 UTC.
+    assert.equal(new Date(deadlineMs).toISOString(), "2026-11-25T22:59:00.000Z");
     assert.equal(isRegistrationDeadlinePassed(deadlineMs - 1000), false);
     assert.equal(isRegistrationDeadlinePassed(deadlineMs), true);
   });

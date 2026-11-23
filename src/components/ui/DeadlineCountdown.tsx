@@ -56,7 +56,11 @@ export function DeadlineCountdown({ tone = "light" }: DeadlineCountdownProps) {
       // would be noisy.
       aria-label={`Registration closes in ${hours} hours and ${minutes} minutes`}
     >
-      <span className={styles.label}>Closes in</span>
+      <span className={styles.label}>
+        {SCHEDULE_CONFIG.registrationExtensionLabel
+          ? `${SCHEDULE_CONFIG.registrationExtensionLabel} closes in`
+          : "Closes in"}
+      </span>
       <span className={styles.tile}>
         <span className={styles.value}>{hours}</span>
         <span className={styles.unit}>{hours === 1 ? "Hour" : "Hours"}</span>

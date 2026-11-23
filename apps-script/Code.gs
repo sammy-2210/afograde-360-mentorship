@@ -11,7 +11,7 @@ var TZ = "Africa/Lagos";
 var MAX_BODY_BYTES = 16384;
 var DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes (PRD Section 11.3)
 // Used when the Settings sheet has no REGISTRATION_DEADLINE_ISO row.
-var DEFAULT_REGISTRATION_DEADLINE_ISO = "2026-11-22T23:59:00+01:00";
+var DEFAULT_REGISTRATION_DEADLINE_ISO = "2026-11-25T23:59:00+01:00";
 
 var ALLOWED_STATES_NG = [
   "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno",
