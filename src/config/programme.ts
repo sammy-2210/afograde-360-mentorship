@@ -228,7 +228,7 @@ export const SCHEDULE_CONFIG = {
   lateMonthlyFeeNgn: 2500,
   /** Minimum plan length offered on the site (the 1-month plan was withdrawn). */
   minimumPlanMonths: 2,
-  registrationDeadlineLabel: "Wednesday, 25 November 2026 at 11:59 PM",
+  registrationDeadlineLabel: "Thursday, 26 November 2026 at 11:59 PM",
   /** Shown beside the deadline while an extension is running; "" hides it. */
   registrationExtensionLabel: "Final Extension",
   /**
@@ -237,7 +237,7 @@ export const SCHEDULE_CONFIG = {
    * (and the label above) to the new date, and set REGISTRATION_DEADLINE_ISO
    * in the Apps Script Settings sheet to the same value.
    */
-  registrationDeadlineIso: "2026-11-25T23:59:00+01:00",
+  registrationDeadlineIso: "2026-11-26T23:59:00+01:00",
   timetableStatus: "Class timetable: To be announced prior to cycle kick-off.",
   workingRegistrationOpeningLabel: LAUNCH_GATES.registrationWindow.approved
     ? "9 November 2026"
