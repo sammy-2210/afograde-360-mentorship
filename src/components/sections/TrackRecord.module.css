@@ -32,20 +32,20 @@
 
 .scoresGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--afograde-spacing-4);
 }
 
 @media (min-width: 640px) {
   .scoresGrid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--afograde-spacing-5);
   }
 }
 
 @media (min-width: 1024px) {
   .scoresGrid {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
@@ -148,7 +148,7 @@
   padding: var(--afograde-spacing-6);
   box-shadow: var(--afograde-elevation-level2);
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--afograde-spacing-6);
   align-items: center;
 }
@@ -159,7 +159,7 @@
   }
 
   .testimonialCardWithShot {
-    grid-template-columns: 1.2fr 0.8fr;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
   }
 }
 
@@ -298,19 +298,19 @@
 /* Part C: Result & Review Gallery (Aspect-Ratio Safe) */
 .galleryGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--afograde-spacing-6);
 }
 
 @media (min-width: 640px) {
   .galleryGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1024px) {
   .galleryGrid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -424,26 +424,29 @@
 /* Pacesetters Hall of Fame Scholars Grid (Compact & Sleek) */
 .scholarsGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--afograde-spacing-5);
   align-items: start;
 }
 
 @media (min-width: 640px) {
   .scholarsGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--afograde-spacing-4);
   }
 }
 
 @media (min-width: 1024px) {
   .scholarsGrid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--afograde-spacing-4);
   }
 }
 
 .scholarCard {
+  /* Never wider than its grid column (see .scholarReviewClamped). */
+  min-width: 0;
+  max-width: 100%;
   background: #ffffff;
   border-radius: 18px;
   padding: 16px;
@@ -514,7 +517,7 @@
 
 .scholarFactRow {
   display: grid;
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: 64px minmax(0, 1fr);
   align-items: baseline;
   gap: 6px;
 }
@@ -555,7 +558,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -583,6 +586,7 @@
 }
 
 .scholarReviewPanel {
+  min-width: 0;
   background: #ffffff;
   border-radius: 14px;
   padding: 12px 14px;
@@ -600,11 +604,20 @@
   margin: 0;
 }
 
+/*
+ * iOS Safari measures a -webkit-box as one unwrapped line of text. Without
+ * the width limits here and minmax(0, 1fr) on the grids, that stretched each
+ * card to thousands of pixels and its square photo with it.
+ */
 .scholarReviewClamped {
   display: -webkit-box;
   -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .readMoreBtn {
