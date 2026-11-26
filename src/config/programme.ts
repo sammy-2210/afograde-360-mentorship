@@ -238,6 +238,13 @@ export const SCHEDULE_CONFIG = {
    * in the Apps Script Settings sheet to the same value.
    */
   registrationDeadlineIso: "2026-11-26T23:59:00+01:00",
+  /**
+   * false: when the countdown reaches zero the form stays open and the
+   * countdown is replaced by "Registration is still open". true: the form
+   * closes itself at registrationDeadlineIso. The Apps Script backend follows
+   * REGISTRATION_DEADLINE_ISO on the Settings sheet ("OFF" = never auto-close).
+   */
+  autoCloseAtDeadline: false,
   timetableStatus: "Class timetable: To be announced prior to cycle kick-off.",
   workingRegistrationOpeningLabel: LAUNCH_GATES.registrationWindow.approved
     ? "9 November 2026"
@@ -269,9 +276,14 @@ export const SCHEDULE_CONFIG = {
     "Subscription fee is ₦1,500 per programme month across 2- to 4-month plans. Plan availability and covered cycles are determined automatically by the server date and approved cycle cutoff schedule (fixed cycle coverage; no mid-cycle proration unless explicitly announced).",
 } as const;
 
-/** True once the registration deadline has passed. */
-export function isRegistrationDeadlinePassed(nowMs: number = Date.now()): boolean {
+/** True once the countdown has reached zero (whether or not the form closes). */
+export function isCountdownOver(nowMs: number = Date.now()): boolean {
   return nowMs >= Date.parse(SCHEDULE_CONFIG.registrationDeadlineIso);
+}
+
+/** True once the deadline has passed AND the form is set to close itself then. */
+export function isRegistrationDeadlinePassed(nowMs: number = Date.now()): boolean {
+  return SCHEDULE_CONFIG.autoCloseAtDeadline && isCountdownOver(nowMs);
 }
 
 export const REGISTRATION_DEADLINE_CLOSED_MESSAGE = SCHEDULE_CONFIG.registrationExtensionLabel

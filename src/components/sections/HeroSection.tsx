@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { BRAND_CONFIG, SCHEDULE_CONFIG } from "@/config/programme";
 import { navigateToRegistrationForm } from "@/lib/navigation";
-import { DeadlineCountdown } from "@/components/ui/DeadlineCountdown";
+import { DeadlineCountdown, useCountdownOver } from "@/components/ui/DeadlineCountdown";
 import { PriceTags } from "@/components/ui/PriceTags";
 import { formatNaira } from "@/lib/validation";
 import type { RegistrationUiState } from "@/types/registration";
@@ -62,6 +62,7 @@ function getHeroStatusLabel(
 
 export function HeroSection({ uiState, paymentStatus }: HeroSectionProps) {
   const statusInfo = getHeroStatusLabel(uiState, paymentStatus);
+  const countdownOver = useCountdownOver();
   const [activeSlide, setActiveSlide] = useState(0);
 
   useEffect(() => {
@@ -130,6 +131,7 @@ export function HeroSection({ uiState, paymentStatus }: HeroSectionProps) {
             A 4 months lock in programme for the 2027 UTME (Science, Art &amp; Commercial) ORGANIZED TO BRIDGE THE EXPENSIVE EDUCATIONAL SYSTEM.
           </p>
 
+          {countdownOver ? null : (
           <p className={styles.heroDeadline}>
             {SCHEDULE_CONFIG.registrationExtensionLabel ? (
               <span className={styles.heroExtensionTag}>
@@ -139,6 +141,7 @@ export function HeroSection({ uiState, paymentStatus }: HeroSectionProps) {
             <strong>Registration closes:</strong>{" "}
             {SCHEDULE_CONFIG.registrationDeadlineLabel}
           </p>
+          )}
 
           <DeadlineCountdown tone="dark" />
 

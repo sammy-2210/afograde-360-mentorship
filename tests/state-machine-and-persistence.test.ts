@@ -17,6 +17,7 @@ import {
   registrationReducer,
 } from "../src/lib/stateMachine.ts";
 import {
+  isCountdownOver,
   isRegistrationDeadlinePassed,
   SCHEDULE_CONFIG,
 } from "../src/config/programme.ts";
@@ -129,8 +130,20 @@ describe("Registration State Machine, Idempotency & 30-Minute Session Persistenc
     const deadlineMs = Date.parse(SCHEDULE_CONFIG.registrationDeadlineIso);
     // Thu 26 Nov 2026 23:59 in Lagos (final extension) is 22:59 UTC.
     assert.equal(new Date(deadlineMs).toISOString(), "2026-11-26T22:59:00.000Z");
+    assert.equal(isCountdownOver(deadlineMs - 1000), false);
+    assert.equal(isCountdownOver(deadlineMs), true);
+    // The form only closes itself when autoCloseAtDeadline is on.
     assert.equal(isRegistrationDeadlinePassed(deadlineMs - 1000), false);
-    assert.equal(isRegistrationDeadlinePassed(deadlineMs), true);
+    assert.equal(
+      isRegistrationDeadlinePassed(deadlineMs),
+      SCHEDULE_CONFIG.autoCloseAtDeadline
+    );
+  });
+
+  it("keeps the form open after the countdown while auto-close is off", () => {
+    assert.equal(SCHEDULE_CONFIG.autoCloseAtDeadline, false);
+    const farFuture = Date.parse("2027-06-01T00:00:00Z");
+    assert.equal(isRegistrationDeadlinePassed(farFuture), false);
   });
 
   it("closes the form at the deadline but keeps a recorded registration's payment screen", () => {

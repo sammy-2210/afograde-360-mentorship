@@ -563,7 +563,8 @@ function readValidatedSettings_() {
 
   // Automatic close at the registration deadline. To reopen or extend, put
   // the new date in REGISTRATION_DEADLINE_ISO on the Settings sheet (no
-  // redeploy needed), e.g. 2026-11-29T23:59:00+01:00.
+  // redeploy needed), e.g. 2026-11-29T23:59:00+01:00. Set it to OFF to never
+  // auto-close (OFF does not parse as a date, so the deadline is ignored).
   var deadlineIso = map.REGISTRATION_DEADLINE_ISO || DEFAULT_REGISTRATION_DEADLINE_ISO;
   var deadlineMs = Date.parse(deadlineIso);
   var closedByDeadline = regState === "OPEN" && !isNaN(deadlineMs) && Date.now() >= deadlineMs;

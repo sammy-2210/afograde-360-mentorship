@@ -11,6 +11,7 @@ import type { PlanOption, ServerConfigPayload } from "@/types/registration";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { useCountdownOver } from "@/components/ui/DeadlineCountdown";
 import styles from "./Sections.module.css";
 
 interface PlansSectionProps {
@@ -19,6 +20,7 @@ interface PlansSectionProps {
 }
 
 export function PlansSection({ serverConfig, onSelectPlan }: PlansSectionProps) {
+  const countdownOver = useCountdownOver();
   const liveOfferedPlans = serverConfig
     ? presentOfferedPlans(serverConfig.plans)
     : [];
@@ -38,9 +40,11 @@ export function PlansSection({ serverConfig, onSelectPlan }: PlansSectionProps) 
           title="Simple, Affordable Monthly Mentorship Plans"
           lead={`Every plan is priced at ${formatNaira(
             SCHEDULE_CONFIG.monthlyFeeNgn
-          )} per programme month, with plans from 2 to 4 months. Registration closes ${
-            SCHEDULE_CONFIG.registrationDeadlineLabel
-          }.`}
+          )} per programme month, with plans from 2 to 4 months. ${
+            countdownOver
+              ? "Registration is still open."
+              : `Registration closes ${SCHEDULE_CONFIG.registrationDeadlineLabel}.`
+          }`}
           centered
         />
 

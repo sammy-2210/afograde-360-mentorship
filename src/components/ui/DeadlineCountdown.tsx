@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SCHEDULE_CONFIG } from "@/config/programme";
+import { SCHEDULE_CONFIG, isCountdownOver } from "@/config/programme";
 import styles from "./DeadlineCountdown.module.css";
 
 const DEADLINE_MS = Date.parse(SCHEDULE_CONFIG.registrationDeadlineIso);
@@ -22,16 +22,28 @@ interface DeadlineCountdownProps {
   tone?: "dark" | "light";
 }
 
-export function DeadlineCountdown({ tone = "light" }: DeadlineCountdownProps) {
-  // null until mounted: the page is statically exported, so the time left
-  // must be computed in the browser, not at build time.
+/**
+ * The current time, ticking every second; null until mounted, because the
+ * page is statically exported and the time must come from the browser.
+ */
+function useNowMs(): number | null {
   const [nowMs, setNowMs] = useState<number | null>(null);
-
   useEffect(() => {
     setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
+  return nowMs;
+}
+
+/** True once the countdown has hit zero (false before mount). */
+export function useCountdownOver(): boolean {
+  const nowMs = useNowMs();
+  return nowMs !== null && isCountdownOver(nowMs);
+}
+
+export function DeadlineCountdown({ tone = "light" }: DeadlineCountdownProps) {
+  const nowMs = useNowMs();
 
   if (nowMs === null) {
     return <div className={styles.placeholder} aria-hidden="true" />;
@@ -39,6 +51,14 @@ export function DeadlineCountdown({ tone = "light" }: DeadlineCountdownProps) {
 
   const { closed, hours, minutes, seconds } = timeLeftUntil(DEADLINE_MS, nowMs);
   const toneClass = tone === "dark" ? styles.dark : styles.light;
+
+  if (closed && !SCHEDULE_CONFIG.autoCloseAtDeadline) {
+    return (
+      <p className={`${styles.countdown} ${toneClass} ${styles.closedText}`} role="status">
+        Registration is still open. Register now.
+      </p>
+    );
+  }
 
   if (closed) {
     return (
