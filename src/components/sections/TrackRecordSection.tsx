@@ -58,7 +58,7 @@ export function TrackRecordSection({
         {/* PACESETTERS HALL OF FAME GRID */}
         {testimonials.length > 0 ? (
           <div className={styles.partBlock}>
-            <div className={styles.scholarsGrid} role="list" aria-label="Verified student scholars">
+            <div className={styles.scholarsGrid} role="list" aria-label="Verified UTME aspirants">
               {testimonials.map((student) => {
                 const isExpanded = expandedIds.has(student.id);
                 const isLongReview = (student.reviewText?.length ?? 0) > 260;
@@ -196,7 +196,7 @@ export function TrackRecordSection({
               Verified Pacesetter Directory
             </h3>
             <p className={`type-body-medium ${styles.emptyDirectoryText}`}>
-              Official scholar profiles, top UTME scores, and verified tertiary admissions are published directly from our academic records. Join our official community channels for real-time announcements.
+              Official student profiles, top UTME scores, and verified tertiary admissions are published directly from our academic records. Join our official community channels for real-time announcements.
             </p>
           </div>
         ) : null}

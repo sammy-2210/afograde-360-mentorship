@@ -787,3 +787,53 @@
   border-color: #1e8e3e;
   color: #0a3d14;
 }
+
+/* "How did you hear about us?" block */
+.referralBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--afograde-spacing-4);
+  padding: var(--afograde-spacing-4);
+  border: 1px solid #b9dcb9;
+  border-radius: 16px;
+  background: #f4faf4;
+}
+
+.referralNote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.9375rem;
+}
+
+.partnerFound {
+  color: #0a6b0a;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.inviteBox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 2px dashed #25d366;
+  background: #f1fff5;
+  min-width: 0;
+}
+
+.inviteBox > * {
+  max-width: 100%;
+}
+
+.inviteShare {
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #25d366;
+  color: #062b06;
+  font-weight: 800;
+  text-decoration: none;
+}

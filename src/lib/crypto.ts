@@ -22,6 +22,8 @@ export interface FingerprintableSubmission {
   schoolName: string;
   subjectsLabel: string;
   planId: string;
+  /** Referral answer, e.g. "friend|AFO-2027-00034" or "partner|AFG-P001". */
+  referralFingerprint?: string;
 }
 
 /**
@@ -38,6 +40,7 @@ export async function computePayloadHash(input: FingerprintableSubmission): Prom
     schoolName: input.schoolName.trim().toLowerCase(),
     subjectsLabel: input.subjectsLabel.trim(),
     planId: input.planId.trim(),
+    ...(input.referralFingerprint ? { referral: input.referralFingerprint } : {}),
   });
 
   const encoder = new TextEncoder();

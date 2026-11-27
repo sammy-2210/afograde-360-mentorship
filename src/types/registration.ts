@@ -121,7 +121,13 @@ export interface ServerConfigPayload {
   plans: PlanOption[];
   trackRecord?: TrackRecordPayload;
   socialLinks?: SocialLinksOverrideMap;
+  /** Christmas campaign: date used by the "days to UTME" strip (Settings sheet). */
+  utmeExamDateIso?: string;
+  utmeExamDateConfirmed?: boolean;
 }
+
+/** "How did you hear about us?" answers. */
+export type ReferralSource = "" | "friend" | "partner" | "social" | "other";
 
 export interface UtmParams {
   utm_source: string;
@@ -140,6 +146,12 @@ export interface RegistrationFormValues {
   schoolName: string;
   electiveSubjects: ElectiveSubject[];
   planId: string;
+  referralSource: ReferralSource;
+  referrerName: string;
+  referrerWhatsapp: string;
+  partnerId: string;
+  /** Referrer's Registration ID from an invite link (?ref=AFO-2027-00034). */
+  referralCode: string;
   privacyAcknowledged: boolean;
   honeypot: string;
   turnstileToken: string;
@@ -154,6 +166,10 @@ export type RegistrationFieldName =
   | "schoolName"
   | "electiveSubjects"
   | "planId"
+  | "referralSource"
+  | "referrerName"
+  | "referrerWhatsapp"
+  | "partnerId"
   | "privacyAcknowledged"
   | "turnstileToken";
 
@@ -176,6 +192,11 @@ export interface RegisterRequestPayload {
     schoolName: string;
     subjectsLabel: string;
     planId: string;
+    referralSource: ReferralSource;
+    referrerName: string;
+    referrerWhatsapp: string;
+    partnerId: string;
+    referralCode: string;
   };
   utm: UtmParams;
 }

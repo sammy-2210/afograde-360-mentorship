@@ -27,6 +27,8 @@ function check(condition, description) {
 const requiredFiles = [
   "index.html",
   path.join("privacy", "index.html"),
+  path.join("verify", "index.html"),
+  path.join("referrals", "index.html"),
   "robots.txt",
   "sitemap.xml",
   "afograde favicon.jpeg",

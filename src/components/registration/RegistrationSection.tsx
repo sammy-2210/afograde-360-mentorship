@@ -23,7 +23,8 @@ import { PaymentInstructions } from "./PaymentInstructions";
 import { SessionRecoveryCard } from "./SessionRecoveryCard";
 import { StepIndicator } from "./StepIndicator";
 import { TurnstileWidget } from "./TurnstileWidget";
-import { DeadlineCountdown } from "@/components/ui/DeadlineCountdown";
+import { UtmeCountdown } from "@/components/ui/UtmeCountdown";
+import { ReferralFields } from "./ReferralFields";
 import { PriceTags } from "@/components/ui/PriceTags";
 import styles from "./Registration.module.css";
 
@@ -42,6 +43,10 @@ const FIELD_DOM_IDS: Record<RegistrationFieldName, string> = {
   schoolName: "field-schoolName",
   electiveSubjects: "field-electiveSubjects",
   planId: "field-planId",
+  referralSource: "field-referralSource",
+  referrerName: "field-referrerName",
+  referrerWhatsapp: "field-referrerWhatsapp",
+  partnerId: "field-partnerId",
   privacyAcknowledged: "field-privacyAcknowledged",
   turnstileToken: "field-turnstileToken",
 };
@@ -100,6 +105,15 @@ export function RegistrationSection({ controller }: RegistrationSectionProps) {
   const isElectivesFilled = formValues.electiveSubjects.length === 3;
   const isPlanFilled = Boolean(formValues.planId);
   const isPrivacyFilled = formValues.privacyAcknowledged === true;
+  const isReferralFilled =
+    formValues.referralSource === "social" ||
+    formValues.referralSource === "other" ||
+    (formValues.referralSource === "friend" &&
+      (Boolean(formValues.referralCode) ||
+        (formValues.referrerName.trim().length >= 2 &&
+          formValues.referrerWhatsapp.trim().length >= 8))) ||
+    (formValues.referralSource === "partner" &&
+      formValues.partnerId.trim().length >= 5);
 
   const requiredCompletedCount =
     (isFullNameFilled ? 1 : 0) +
@@ -107,9 +121,11 @@ export function RegistrationSection({ controller }: RegistrationSectionProps) {
     (isStateFilled ? 1 : 0) +
     (isElectivesFilled ? 1 : 0) +
     (isPlanFilled ? 1 : 0) +
+    (isReferralFilled ? 1 : 0) +
     (isPrivacyFilled ? 1 : 0);
 
-  const canProceed = requiredCompletedCount === 6;
+  const REQUIRED_FIELD_TOTAL = 7;
+  const canProceed = requiredCompletedCount === REQUIRED_FIELD_TOTAL;
 
   const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -155,7 +171,11 @@ export function RegistrationSection({ controller }: RegistrationSectionProps) {
           <StepIndicator uiState={machine.uiState} />
 
           <div className={styles.countdownRow}>
-            <DeadlineCountdown tone="light" />
+            <UtmeCountdown
+              tone="light"
+              examDateIso={machine.serverConfig?.utmeExamDateIso}
+              confirmed={machine.serverConfig?.utmeExamDateConfirmed}
+            />
           </div>
 
           {!machine.storageAvailable ? (
@@ -585,6 +605,14 @@ export function RegistrationSection({ controller }: RegistrationSectionProps) {
                   </div>
                 </div>
 
+                <ReferralFields
+                  values={formValues}
+                  errors={machine.fieldErrors}
+                  disabled={machine.uiState === "submitting"}
+                  updateField={updateField}
+                  validateBlurField={validateBlurField}
+                />
+
                 {/* REG-07: UTME Subject Combination */}
                 <fieldset
                   id="field-electiveSubjects"
@@ -795,7 +823,7 @@ export function RegistrationSection({ controller }: RegistrationSectionProps) {
                         Step 1 Required Fields
                       </span>
                       <span className={styles.requirementCounter}>
-                        {requiredCompletedCount} of 6 Completed
+                        {requiredCompletedCount} of {REQUIRED_FIELD_TOTAL} Completed
                       </span>
                     </div>
                     <p className={styles.requirementText}>
@@ -833,6 +861,12 @@ export function RegistrationSection({ controller }: RegistrationSectionProps) {
                           Subscription Plan
                         </li>
                       )}
+                      {!isReferralFilled && (
+                        <li className={styles.requirementChip}>
+                          <span className={styles.requirementChipDot} />
+                          How You Heard About Us
+                        </li>
+                      )}
                       {!isPrivacyFilled && (
                         <li className={styles.requirementChip}>
                           <span className={styles.requirementChipDot} />
@@ -861,7 +895,7 @@ export function RegistrationSection({ controller }: RegistrationSectionProps) {
                     ? "Recording Your Registration..."
                     : canProceed
                       ? "Submit Registration & View Transfer Instructions →"
-                      : `Complete All Required Fields to Proceed (${requiredCompletedCount}/6)`}
+                      : `Complete All Required Fields to Proceed (${requiredCompletedCount}/${REQUIRED_FIELD_TOTAL})`}
                 </Button>
               </form>
 

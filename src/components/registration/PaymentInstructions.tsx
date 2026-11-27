@@ -8,6 +8,11 @@ import { Button } from "@/components/ui/Button";
 import { CopyField } from "@/components/ui/CopyField";
 import { AlertTriangleIcon, CheckCircleIcon } from "@/components/ui/Icons";
 import { WhatsAppCta } from "@/components/ui/WhatsAppCta";
+import {
+  buildInviteMessage,
+  CAMPAIGN_CONFIG,
+  whatsappShareUrl,
+} from "@/config/campaign";
 import styles from "./Registration.module.css";
 
 interface PaymentInstructionsProps {
@@ -251,6 +256,11 @@ export function PaymentInstructions({
       </>
       )}
 
+      <InviteFriendsBox
+        registrationId={registration.registrationId}
+        firstName={registration.firstName}
+      />
+
       {confirmingNew ? (
         <div className={`${styles.banner} ${styles.bannerWarning}`} role="alert">
           <p className={styles.bannerTitle}>
@@ -291,3 +301,44 @@ export function PaymentInstructions({
   );
 }
 
+
+/** Personal invite link: friends who use it are credited to this student. */
+function InviteFriendsBox({
+  registrationId,
+  firstName,
+}: {
+  registrationId: string;
+  firstName: string;
+}) {
+  const link = `${CAMPAIGN_CONFIG.siteUrl}?ref=${encodeURIComponent(registrationId)}`;
+  const message = buildInviteMessage(firstName, "", link);
+  return (
+    <div className={styles.inviteBox} aria-label="Invite friends and learn free">
+      <h4 className="type-title-medium">Invite friends, learn FREE</h4>
+      <p className="type-body-medium">
+        5 friends who register and pay = 1 month FREE. 20 friends = the full
+        programme. Share your personal link: friends who register with it are
+        credited to you automatically.
+      </p>
+      <CopyField
+        label="Your Personal Invite Link"
+        value={link}
+        copyAnnouncementLabel="Invite link"
+      />
+      <a
+        className={styles.inviteShare}
+        href={whatsappShareUrl(message)}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() =>
+          trackEvent("whatsapp_cta_clicked", { cta_location: "payment_invite_friends" })
+        }
+      >
+        Invite friends on WhatsApp
+      </a>
+      <a className={styles.linkButton} href="/referrals/">
+        Check my referrals
+      </a>
+    </div>
+  );
+}

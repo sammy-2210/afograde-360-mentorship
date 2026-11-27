@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BRAND_CONFIG, SCHEDULE_CONFIG } from "@/config/programme";
+import { BRAND_CONFIG } from "@/config/programme";
 import { navigateToRegistrationForm } from "@/lib/navigation";
-import { DeadlineCountdown, useCountdownOver } from "@/components/ui/DeadlineCountdown";
+import { UtmeCountdown } from "@/components/ui/UtmeCountdown";
+import { ChristmasCampaignBanner } from "./ChristmasCampaignBanner";
 import { PriceTags } from "@/components/ui/PriceTags";
 import { formatNaira } from "@/lib/validation";
 import type { RegistrationUiState } from "@/types/registration";
@@ -17,6 +18,8 @@ interface HeroSectionProps {
   uiState: RegistrationUiState;
   /** Sheet Payment Status for the registration on screen, if any. */
   paymentStatus?: string;
+  utmeExamDateIso?: string;
+  utmeExamDateConfirmed?: boolean;
 }
 
 const HERO_STUDY_IMAGES = [
@@ -60,9 +63,13 @@ function getHeroStatusLabel(
   }
 }
 
-export function HeroSection({ uiState, paymentStatus }: HeroSectionProps) {
+export function HeroSection({
+  uiState,
+  paymentStatus,
+  utmeExamDateIso,
+  utmeExamDateConfirmed,
+}: HeroSectionProps) {
   const statusInfo = getHeroStatusLabel(uiState, paymentStatus);
-  const countdownOver = useCountdownOver();
   const [activeSlide, setActiveSlide] = useState(0);
 
   useEffect(() => {
@@ -131,19 +138,13 @@ export function HeroSection({ uiState, paymentStatus }: HeroSectionProps) {
             A 4 months lock in programme for the 2027 UTME (Science, Art &amp; Commercial) ORGANIZED TO BRIDGE THE EXPENSIVE EDUCATIONAL SYSTEM.
           </p>
 
-          {countdownOver ? null : (
-          <p className={styles.heroDeadline}>
-            {SCHEDULE_CONFIG.registrationExtensionLabel ? (
-              <span className={styles.heroExtensionTag}>
-                {SCHEDULE_CONFIG.registrationExtensionLabel}
-              </span>
-            ) : null}
-            <strong>Registration closes:</strong>{" "}
-            {SCHEDULE_CONFIG.registrationDeadlineLabel}
-          </p>
-          )}
+          <ChristmasCampaignBanner />
 
-          <DeadlineCountdown tone="dark" />
+          <UtmeCountdown
+            tone="dark"
+            examDateIso={utmeExamDateIso}
+            confirmed={utmeExamDateConfirmed}
+          />
 
           <p className={`type-title-medium ${styles.heroTagline}`}>
             “{BRAND_CONFIG.tagline}”

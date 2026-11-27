@@ -22,6 +22,7 @@ const NAV_ITEMS = [
   { label: "Awards", href: "#rewards" },
   { label: "FAQs", href: "#faq" },
   { label: "Contact", href: "#contact" },
+  { label: "Verify", href: "/verify/" },
 ] as const;
 
 export function Header() {

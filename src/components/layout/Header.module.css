@@ -500,3 +500,23 @@
   background-color: var(--afograde-color-brand-tint);
   border-color: var(--afograde-color-primary);
 }
+
+/* Nine nav items (incl. Verify): keep each label on one line and tighten
+   spacing on laptop widths so nothing wraps. */
+.navLinkText {
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) and (max-width: 1359px) {
+  .navLink {
+    padding-inline: 7px;
+    font-size: 0.875rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1139px) {
+  .navLink {
+    padding-inline: 4px;
+    font-size: 0.8125rem;
+  }
+}

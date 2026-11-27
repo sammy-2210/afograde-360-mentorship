@@ -11,7 +11,7 @@
     "build": "next build && node scripts/verify-static-export.mjs",
     "start": "node scripts/serve-static.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/tokens-and-contrast.test.ts tests/validation.test.ts tests/state-machine-and-persistence.test.ts tests/integrations-and-privacy.test.ts tests/api-flow.test.ts"
+    "test": "node --test tests/tokens-and-contrast.test.ts tests/validation.test.ts tests/state-machine-and-persistence.test.ts tests/integrations-and-privacy.test.ts tests/api-flow.test.ts tests/campaign-referrals.test.ts"
   },
   "dependencies": {
     "next": "^15.3.2",

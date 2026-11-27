@@ -16,6 +16,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1.0,
     },
     {
+      url: `${baseUrl}/verify/`,
+      lastModified: new Date("2026-11-27"),
+      changeFrequency: "weekly",
+      priority: 0.6,
+    },
+    {
+      url: `${baseUrl}/referrals/`,
+      lastModified: new Date("2026-11-27"),
+      changeFrequency: "weekly",
+      priority: 0.6,
+    },
+    {
       url: `${baseUrl}/privacy/`,
       lastModified: new Date("2026-11-08"),
       changeFrequency: "monthly",

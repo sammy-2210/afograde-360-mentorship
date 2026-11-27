@@ -21,6 +21,16 @@ const EMAIL_PATTERN = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/;
 const NIGERIAN_MOBILE_CANONICAL = /^\+234[789][01]\d{8}$/;
 const INTERNATIONAL_E164 = /^\+[1-9]\d{6,14}$/;
 
+export const PARTNER_ID_PATTERN = /^AFG-P\d{3,}$/;
+export const REGISTRATION_ID_PATTERN = /^AFO-2027-\d{5,}$/;
+
+/** "afg p 1" / "afg-p001" -> "AFG-P001" (pads to 3 digits). */
+export function normalizePartnerId(raw: string): string {
+  const compact = raw.toUpperCase().replace(/[\s_]/g, "").replace(/^AFGP/, "AFG-P");
+  const m = /^AFG-P(\d{1,6})$/.exec(compact);
+  return m?.[1] ? `AFG-P${m[1].padStart(3, "0")}` : compact;
+}
+
 export function normalizeFullName(raw: string): string {
   return raw.replace(/\s+/g, " ").trim();
 }
@@ -209,6 +219,46 @@ export function validateSingleField(
       return undefined;
     }
 
+    case "referralSource": {
+      if (!["friend", "partner", "social", "other"].includes(values.referralSource)) {
+        return "Tell us how you heard about AFOGRADE.";
+      }
+      return undefined;
+    }
+
+    case "referrerName": {
+      if (values.referralSource !== "friend" || values.referralCode) return undefined;
+      const normalized = normalizeFullName(values.referrerName);
+      if (!normalized) return "Enter your friend's full name.";
+      if (normalized.length < 2 || normalized.length > 80 || !NAME_PATTERN.test(normalized)) {
+        return "Friend's name may only contain letters, spaces, hyphens, and apostrophes.";
+      }
+      return undefined;
+    }
+
+    case "referrerWhatsapp": {
+      if (values.referralSource !== "friend" || values.referralCode) return undefined;
+      if (!values.referrerWhatsapp.trim()) return "Enter your friend's WhatsApp number.";
+      const friend = normalizeWhatsAppNumber(values.referrerWhatsapp, false);
+      if (!friend.valid) return "Enter your friend's 11-digit WhatsApp number (e.g. 08012345678).";
+      const own = normalizeWhatsAppNumber(values.whatsappNumber, true);
+      if (own.valid && own.canonical === friend.canonical) {
+        return "Your friend's number must be different from your own.";
+      }
+      return undefined;
+    }
+
+    case "partnerId": {
+      if (values.referralSource !== "partner") return undefined;
+      const id = normalizePartnerId(values.partnerId);
+      if (!id) return "Enter your partner's ID.";
+      if (!PARTNER_ID_PATTERN.test(id)) return "Partner ID must look like AFG-P001.";
+      return undefined;
+    }
+
+    case "referralCode":
+      return undefined;
+
     case "privacyAcknowledged": {
       if (!values.privacyAcknowledged) {
         return "Please review and acknowledge the Privacy Notice before submitting.";
@@ -246,6 +296,10 @@ export function validateRegistrationForm(
     { source: "schoolName", target: "schoolName" },
     { source: "electiveSubjects", target: "electiveSubjects" },
     { source: "planId", target: "planId" },
+    { source: "referralSource", target: "referralSource" },
+    { source: "referrerName", target: "referrerName" },
+    { source: "referrerWhatsapp", target: "referrerWhatsapp" },
+    { source: "partnerId", target: "partnerId" },
     { source: "privacyAcknowledged", target: "privacyAcknowledged" },
     { source: "turnstileToken", target: "turnstileToken" },
   ];

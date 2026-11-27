@@ -98,6 +98,11 @@ describe("WhatsApp Deep Links, UTM First-Touch Capture, Analytics PII Blocking &
         schoolName: "",
         subjectsLabel: "Use of English + Not sure yet",
         planId: "plan-1m",
+        referralSource: "social",
+        referrerName: "",
+        referrerWhatsapp: "",
+        partnerId: "",
+        referralCode: "",
       },
       utm: createEmptyUtm(),
     });

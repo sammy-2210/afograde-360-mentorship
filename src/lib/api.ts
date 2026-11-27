@@ -347,6 +347,12 @@ export async function fetchServerConfig(): Promise<ConfigResult> {
       plans,
       trackRecord,
       socialLinks,
+      utmeExamDateIso:
+        typeof payload.utmeExamDateIso === "string" &&
+        !Number.isNaN(Date.parse(payload.utmeExamDateIso))
+          ? payload.utmeExamDateIso
+          : undefined,
+      utmeExamDateConfirmed: payload.utmeExamDateConfirmed === true,
     };
 
     return { ok: true, data: configData };
@@ -538,3 +544,124 @@ export async function pollStatusRecoveryBounded(
   };
 }
 
+
+/* ------------------------------------------------------------------ *
+ * Christmas campaign public lookups (counts and first names only)
+ * ------------------------------------------------------------------ */
+
+export type LookupResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; message: string };
+
+export interface ReferralSummary {
+  verified: number;
+  pending: number;
+  currentTier: string;
+  freeMonths: number;
+  nextTier: string;
+  friendsToNextTier: number;
+}
+
+export interface RegistrationVerification {
+  found: boolean;
+  firstName?: string;
+  months?: number;
+  status?: "verified" | "pending" | "rejected";
+  partnerId?: string;
+  partnerFirstName?: string;
+}
+
+export interface PartnerVerification {
+  found: boolean;
+  partnerId: string;
+  displayName?: string;
+  status?: "approved" | "suspended" | "not_approved";
+}
+
+const LOOKUP_UNAVAILABLE =
+  "We could not check right now. Please try again in a minute or message AFOGRADE on WhatsApp.";
+
+async function postLookup(body: Record<string, string>): Promise<LookupResult<Record<string, unknown>>> {
+  if (!isAppsScriptConfigured()) return { ok: false, message: LOOKUP_UNAVAILABLE };
+  try {
+    const response = await fetchWithTimeout(
+      PUBLIC_ENV.appsScriptUrl,
+      {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body),
+      },
+      STATUS_TIMEOUT_MS
+    );
+    if (!response.ok) return { ok: false, message: LOOKUP_UNAVAILABLE };
+    const parsed: unknown = await response.json();
+    if (isRecord(parsed) && parsed.ok === true && isRecord(parsed.data)) {
+      return { ok: true, data: parsed.data };
+    }
+    const message =
+      isRecord(parsed) && typeof parsed.message === "string" && parsed.message.trim()
+        ? parsed.message.trim().slice(0, 200)
+        : LOOKUP_UNAVAILABLE;
+    return { ok: false, message };
+  } catch {
+    return { ok: false, message: LOOKUP_UNAVAILABLE };
+  }
+}
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const str = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+export async function lookupReferrals(whatsapp: string): Promise<LookupResult<ReferralSummary>> {
+  const res = await postLookup({ action: "referrals", whatsapp });
+  if (!res.ok) return res;
+  const d = res.data;
+  return {
+    ok: true,
+    data: {
+      verified: num(d.verified),
+      pending: num(d.pending),
+      currentTier: str(d.currentTier),
+      freeMonths: num(d.freeMonths),
+      nextTier: str(d.nextTier),
+      friendsToNextTier: num(d.friendsToNextTier),
+    },
+  };
+}
+
+export async function verifyRegistration(
+  whatsapp: string
+): Promise<LookupResult<RegistrationVerification>> {
+  const res = await postLookup({ action: "verify", whatsapp });
+  if (!res.ok) return res;
+  const d = res.data;
+  const status = str(d.status);
+  return {
+    ok: true,
+    data: {
+      found: d.found === true,
+      firstName: str(d.firstName, 30),
+      months: num(d.months),
+      status:
+        status === "verified" || status === "rejected" ? status : "pending",
+      partnerId: str(d.partnerId, 20),
+      partnerFirstName: str(d.partnerFirstName, 30),
+    },
+  };
+}
+
+export async function verifyPartner(partnerId: string): Promise<LookupResult<PartnerVerification>> {
+  const res = await postLookup({ action: "partner", partnerId });
+  if (!res.ok) return res;
+  const d = res.data;
+  const status = str(d.status);
+  return {
+    ok: true,
+    data: {
+      found: d.found === true,
+      partnerId: str(d.partnerId, 20) || partnerId,
+      displayName: str(d.displayName),
+      status:
+        status === "approved" || status === "suspended" ? status : "not_approved",
+    },
+  };
+}

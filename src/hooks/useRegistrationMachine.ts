@@ -37,7 +37,9 @@ import {
 import {
   formatUtmeSubjectsLabel,
   normalizeFullName,
+  normalizePartnerId,
   normalizeTelegramUsername,
+  REGISTRATION_ID_PATTERN,
   normalizeWhatsAppNumber,
   validateRegistrationForm,
   validateSingleField,
@@ -60,10 +62,28 @@ const INITIAL_FORM_VALUES: RegistrationFormValues = {
   schoolName: "",
   electiveSubjects: [],
   planId: "",
+  referralSource: "",
+  referrerName: "",
+  referrerWhatsapp: "",
+  partnerId: "",
+  referralCode: "",
   privacyAcknowledged: false,
   honeypot: "",
   turnstileToken: "",
 };
+
+/** Reads an invite link's ?ref=AFO-2027-00034 (the referrer's Registration ID). */
+function readReferralCodeFromUrl(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const ref = (new URLSearchParams(window.location.search).get("ref") ?? "")
+      .trim()
+      .toUpperCase();
+    return REGISTRATION_ID_PATTERN.test(ref) ? ref : "";
+  } catch {
+    return "";
+  }
+}
 
 export function useRegistrationMachine(utm: UtmParams) {
   const [machine, dispatch] = useReducer(
@@ -82,6 +102,14 @@ export function useRegistrationMachine(utm: UtmParams) {
     LAUNCH_GATES.internationalEligibility.approved;
 
   const requireTurnstile = isTurnstileConfigured();
+
+  // Invite links pre-select "Invited by a friend" with the referrer's code.
+  useEffect(() => {
+    const code = readReferralCodeFromUrl();
+    if (code) {
+      setFormValues((prev) => ({ ...prev, referralSource: "friend", referralCode: code }));
+    }
+  }, []);
 
   // Initial load: check storage, inspect existing session, fetch authoritative server config
   useEffect(() => {
@@ -321,6 +349,10 @@ export function useRegistrationMachine(utm: UtmParams) {
           "schoolName",
           "electiveSubjects",
           "planId",
+          "referralSource",
+          "referrerName",
+          "referrerWhatsapp",
+          "partnerId",
           "privacyAcknowledged",
           "turnstileToken",
         ];
@@ -337,6 +369,23 @@ export function useRegistrationMachine(utm: UtmParams) {
       const cleanEmail = formValues.email.trim().toLowerCase();
       const cleanSchool = formValues.schoolName.trim();
       const subjectsLabel = formatUtmeSubjectsLabel(formValues.electiveSubjects);
+      const referral = {
+        referralSource: formValues.referralSource,
+        referrerName:
+          formValues.referralSource === "friend" && !formValues.referralCode
+            ? normalizeFullName(formValues.referrerName)
+            : "",
+        referrerWhatsapp:
+          formValues.referralSource === "friend" && !formValues.referralCode
+            ? normalizeWhatsAppNumber(formValues.referrerWhatsapp, false).canonical
+            : "",
+        partnerId:
+          formValues.referralSource === "partner"
+            ? normalizePartnerId(formValues.partnerId)
+            : "",
+        referralCode:
+          formValues.referralSource === "friend" ? formValues.referralCode : "",
+      };
 
       const payloadHash = await computePayloadHash({
         fullName: cleanName,
@@ -347,6 +396,13 @@ export function useRegistrationMachine(utm: UtmParams) {
         schoolName: cleanSchool,
         subjectsLabel,
         planId: formValues.planId,
+        referralFingerprint: [
+          referral.referralSource,
+          referral.referralCode,
+          referral.referrerName.toLowerCase(),
+          referral.referrerWhatsapp,
+          referral.partnerId,
+        ].join("|"),
       });
 
       // Reuse existing submissionKey ONLY if payloadHash matches AND not confirming a deliberate duplicate
@@ -387,6 +443,7 @@ export function useRegistrationMachine(utm: UtmParams) {
           schoolName: cleanSchool,
           subjectsLabel,
           planId: formValues.planId,
+          ...referral,
         },
         utm,
       };
@@ -602,6 +659,8 @@ export function useRegistrationMachine(utm: UtmParams) {
     setFormValues((prev) => ({
       ...INITIAL_FORM_VALUES,
       planId: machine.availablePlans[0]?.id ?? prev.planId,
+      referralSource: prev.referralCode ? "friend" : "",
+      referralCode: prev.referralCode,
     }));
     resetTurnstile();
     dispatch({ type: "START_NEW_REGISTRATION_CONFIRMED" });

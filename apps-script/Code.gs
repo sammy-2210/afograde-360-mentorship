@@ -13,6 +13,19 @@ var DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes (PRD Section 11.3)
 // Used when the Settings sheet has no REGISTRATION_DEADLINE_ISO row.
 var DEFAULT_REGISTRATION_DEADLINE_ISO = "2026-11-26T23:59:00+01:00";
 
+// Christmas Impact Campaign: referral + partner columns appended after Notes (25).
+var CAMPAIGN_HEADERS = ["Heard About Us", "Referrer Name", "Referrer WhatsApp", "Partner ID", "Referral Code"];
+var REFERRAL_SOURCES = { friend: "Invited by a friend", partner: "Registered by an AFOGRADE Partner", social: "Social media", other: "Other" };
+// Friends who registered and paid -> reward. Edit here if the tiers change.
+var REFERRAL_TIERS = [
+  { friends: 5, freeMonths: 1, label: "1 month FREE" },
+  { friends: 10, freeMonths: 2, label: "2 months FREE" },
+  { friends: 15, freeMonths: 3, label: "3 months FREE" },
+  { friends: 20, freeMonths: 4, label: "FULL PROGRAMME UNLOCKED" }
+];
+var REFERRALS_HEADERS = ["Referrer WhatsApp", "Referrer Name", "Verified Friends", "Pending Friends", "Current Tier", "Free Months Earned", "Reward Fulfilled", "Fulfilled Date", "Fulfilment Note"];
+var PARTNERS_HEADERS = ["Partner ID", "Full Name", "WhatsApp Number", "Status", "State", "Date Approved", "Notes"];
+
 var ALLOWED_STATES_NG = [
   "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno",
   "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT - Abuja", "Gombe",
@@ -52,7 +65,9 @@ function doGet(e) {
         allowInternationalCandidates: cfg.allowInternational,
         plans: cfg.plans,
         trackRecord: readTrackRecordSheets_(),
-        socialLinks: cfg.socialLinks
+        socialLinks: cfg.socialLinks,
+        utmeExamDateIso: cfg.utmeExamDateIso,
+        utmeExamDateConfirmed: cfg.utmeExamDateConfirmed
       }
     });
   } catch (err) {
@@ -83,6 +98,15 @@ function doPost(e) {
     }
     if (action === "register") {
       return handleRegister_(body, corr);
+    }
+    if (action === "verify") {
+      return handleVerifyLookup_(body);
+    }
+    if (action === "referrals") {
+      return handleReferralLookup_(body);
+    }
+    if (action === "partner") {
+      return handlePartnerLookup_(body);
     }
 
     return jsonResponse_({ ok: false, code: "VALIDATION", message: "Unsupported action." });
@@ -180,6 +204,16 @@ function handleRegister_(body, corr) {
     });
   }
 
+  var referral = validateReferral_(body.student, validated.student.whatsappCanonical, ss, cfg);
+  if (!referral.ok) {
+    return jsonResponse_({
+      ok: false,
+      code: "VALIDATION",
+      message: referral.message,
+      fieldErrors: referral.fieldErrors
+    });
+  }
+
   // Step 7: Acquire ScriptLock and re-verify idempotency + duplicate window inside lock
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(12000)) {
@@ -264,9 +298,15 @@ function handleRegister_(body, corr) {
       sanitizeSheetCell_(utm.utm_content),
       sanitizeSheetCell_(utm.utm_term),
       "",
-      ""
+      "",
+      sanitizeSheetCell_(referral.sourceLabel),
+      sanitizeSheetCell_(referral.referrerName),
+      sanitizeSheetCell_(referral.referrerWhatsapp),
+      sanitizeSheetCell_(referral.partnerId),
+      sanitizeSheetCell_(referral.referralCode)
     ];
 
+    ensureCampaignHeaders_(regSheet);
     regSheet.appendRow(rowValues);
     SpreadsheetApp.flush();
 
@@ -280,6 +320,10 @@ function handleRegister_(body, corr) {
         code: "SERVER_ERROR",
         message: "Could not verify registration record write. Please check status before retrying."
       });
+    }
+
+    if (referral.referrerWhatsapp) {
+      try { refreshReferralsSheet_(); } catch (refreshErr) { logSafeError_("register:referrals", "SERVER_ERROR", corr); }
     }
 
     var firstName = validated.student.fullName.split(" ")[0] || "Candidate";
@@ -629,6 +673,8 @@ function readValidatedSettings_() {
 
   return {
     valid: true,
+    utmeExamDateIso: map.UTME_EXAM_DATE_ISO || "",
+    utmeExamDateConfirmed: map.UTME_EXAM_DATE_CONFIRMED === "TRUE",
     configVersion: map.CONFIG_VERSION || "1.0.0",
     registrationState: regState,
     stateMessage: closedByDeadline
@@ -910,3 +956,396 @@ function jsonResponse_(payload) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+
+/* ------------------------------------------------------------------ *
+ * Christmas Impact Campaign: referrals, partners and public lookups
+ * ------------------------------------------------------------------ */
+
+/** Nigerian numbers in any common form -> +234XXXXXXXXXX, or "" if invalid. */
+function canonicalNgPhone_(raw) {
+  var s = String(raw || "").replace(/[\s\-().]/g, "");
+  if (/^0[789][01]\d{8}$/.test(s)) s = "+234" + s.slice(1);
+  else if (/^234[789][01]\d{8}$/.test(s)) s = "+" + s;
+  else if (/^\+2340[789][01]\d{8}$/.test(s)) s = "+234" + s.slice(5);
+  else if (/^2340[789][01]\d{8}$/.test(s)) s = "+234" + s.slice(4);
+  return /^\+234[789][01]\d{8}$/.test(s) ? s : "";
+}
+
+function cleanName_(raw) {
+  var n = String(raw || "").replace(/\s+/g, " ").trim();
+  if (n.length < 2 || n.length > 80 || /[<>0-9=@]/.test(n)) return "";
+  return n;
+}
+
+function ensureCampaignHeaders_(regSheet) {
+  var needed = 25 + CAMPAIGN_HEADERS.length;
+  if (regSheet.getMaxColumns() < needed) {
+    regSheet.insertColumnsAfter(regSheet.getMaxColumns(), needed - regSheet.getMaxColumns());
+  }
+  var range = regSheet.getRange(1, 26, 1, CAMPAIGN_HEADERS.length);
+  var current = range.getValues()[0];
+  if (String(current[0] || "") !== CAMPAIGN_HEADERS[0]) {
+    range.setValues([CAMPAIGN_HEADERS]).setFontWeight("bold");
+  }
+}
+
+function ensureSheetWithHeaders_(ss, name, headers) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+  }
+  if (String(sh.getRange(1, 1).getValue() || "") !== headers[0]) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/** Approved partners keyed by upper-case Partner ID. */
+function readPartners_(ss) {
+  var sh = ensureSheetWithHeaders_(ss, "Partners", PARTNERS_HEADERS);
+  var out = {};
+  if (sh.getLastRow() < 2) return out;
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    var id = String(rows[i][0] || "").trim().toUpperCase();
+    if (!id) continue;
+    out[id] = {
+      id: id,
+      fullName: String(rows[i][1] || "").trim(),
+      status: String(rows[i][3] || "Pending").trim()
+    };
+  }
+  return out;
+}
+
+/**
+ * Validates "How did you hear about us?" and its follow-up fields.
+ * A friend referral is given either by a referral code (the referrer's
+ * Registration ID, from their invite link) or by name + WhatsApp number.
+ */
+function validateReferral_(raw, ownWhatsapp, ss, cfg) {
+  raw = raw || {};
+  var source = String(raw.referralSource || "").trim();
+  var fieldErrors = {};
+  var out = { ok: true, sourceLabel: "", referrerName: "", referrerWhatsapp: "", partnerId: "", referralCode: "" };
+
+  // Older cached pages do not send the field: record it as blank, do not block.
+  if (!source) return out;
+  if (!REFERRAL_SOURCES[source]) {
+    fieldErrors.referralSource = "Select how you heard about us.";
+  }
+  out.sourceLabel = REFERRAL_SOURCES[source] || "";
+
+  if (source === "friend") {
+    var code = String(raw.referralCode || "").trim().toUpperCase();
+    if (code) {
+      if (!/^AFO-2027-\d{5,}$/.test(code)) {
+        fieldErrors.referrerWhatsapp = "That invite link is not valid. Enter your friend's name and WhatsApp number instead.";
+      } else {
+        var refRow = findRegistrationRowById_(ss.getSheetByName("Registrations"), code);
+        if (!refRow) {
+          fieldErrors.referrerWhatsapp = "That invite link is not valid. Enter your friend's name and WhatsApp number instead.";
+        } else {
+          out.referralCode = code;
+          out.referrerName = String(refRow[2] || "").trim();
+          out.referrerWhatsapp = String(refRow[3] || "").trim();
+        }
+      }
+    } else {
+      var rName = cleanName_(raw.referrerName);
+      var rPhone = canonicalNgPhone_(raw.referrerWhatsapp);
+      if (!rName) fieldErrors.referrerName = "Enter your friend's full name.";
+      if (!rPhone) fieldErrors.referrerWhatsapp = "Enter your friend's WhatsApp number (e.g. 08012345678).";
+      out.referrerName = rName;
+      out.referrerWhatsapp = rPhone;
+    }
+    if (out.referrerWhatsapp && out.referrerWhatsapp === ownWhatsapp) {
+      fieldErrors.referrerWhatsapp = "Your friend's number must be different from your own.";
+    }
+  }
+
+  if (source === "partner") {
+    var pid = String(raw.partnerId || "").trim().toUpperCase();
+    var partners = readPartners_(ss);
+    if (!/^AFG-P\d{3,}$/.test(pid)) {
+      fieldErrors.partnerId = "Enter the Partner ID in the format AFG-P001.";
+    } else if (!partners[pid] || partners[pid].status !== "Approved") {
+      fieldErrors.partnerId = "Partner ID not found. Only approved AFOGRADE partners can register students.";
+    }
+    out.partnerId = pid;
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { ok: false, message: "Please correct the highlighted fields.", fieldErrors: fieldErrors };
+  }
+  return out;
+}
+
+function findRegistrationRowById_(regSheet, regId) {
+  if (!regSheet || regSheet.getLastRow() < 2) return null;
+  var rows = regSheet.getRange(2, 1, regSheet.getLastRow() - 1, 4).getValues();
+  for (var i = rows.length - 1; i >= 0; i--) {
+    if (String(rows[i][0]).trim() === regId) return rows[i];
+  }
+  return null;
+}
+
+function readRegistrationRows_(ss) {
+  var regSheet = ss.getSheetByName("Registrations");
+  if (!regSheet || regSheet.getLastRow() < 2) return [];
+  var width = Math.min(30, regSheet.getMaxColumns());
+  var rows = regSheet.getRange(2, 1, regSheet.getLastRow() - 1, width).getValues();
+  // Pad short rows so the campaign columns (26-30) always exist as "".
+  for (var i = 0; i < rows.length; i++) {
+    while (rows[i].length < 30) rows[i].push("");
+  }
+  return rows;
+}
+
+function tierFor_(verified) {
+  var current = null;
+  var next = REFERRAL_TIERS[0];
+  for (var i = 0; i < REFERRAL_TIERS.length; i++) {
+    if (verified >= REFERRAL_TIERS[i].friends) {
+      current = REFERRAL_TIERS[i];
+      next = REFERRAL_TIERS[i + 1] || null;
+    }
+  }
+  return { current: current, next: next };
+}
+
+/**
+ * Referral counts per referrer WhatsApp number. Rules:
+ * - each friend (by WhatsApp number) counts once, for the first referrer named;
+ * - partner registrations never count;
+ * - verified = Payment Status "Paid" on a plan of 2+ months;
+ * - "Rejected" registrations are ignored; anything else is pending.
+ */
+function computeReferralStats_(ss) {
+  var rows = readRegistrationRows_(ss);
+  var friendReferrer = {};   // friend phone -> referrer phone (first wins)
+  var friendBest = {};       // friend phone -> "verified" | "pending"
+  var names = {};
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var friend = String(r[3] || "").trim();
+    var referrer = String(r[27] || "").trim();
+    var source = String(r[25] || "").trim();
+    if (!friend || !referrer || source !== REFERRAL_SOURCES.friend || String(r[28] || "").trim()) continue;
+    if (friend === referrer) continue;
+    if (friendReferrer[friend] && friendReferrer[friend] !== referrer) continue;
+    friendReferrer[friend] = referrer;
+    if (!names[referrer] && String(r[26] || "").trim()) names[referrer] = String(r[26]).trim();
+
+    var pay = String(r[14] || "").trim().toLowerCase();
+    var months = Number(r[10]) || 0;
+    if (pay === "rejected") continue;
+    var state = pay === "paid" && months >= 2 ? "verified" : "pending";
+    if (friendBest[friend] !== "verified") friendBest[friend] = state;
+  }
+
+  var stats = {};
+  Object.keys(friendBest).forEach(function(friend) {
+    var ref = friendReferrer[friend];
+    if (!stats[ref]) stats[ref] = { name: names[ref] || "", verified: 0, pending: 0 };
+    stats[ref][friendBest[friend]]++;
+  });
+  return stats;
+}
+
+/** Rewrites the computed columns of the Referrals tab, keeping staff columns. */
+function refreshReferralsSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ensureSheetWithHeaders_(ss, "Referrals", REFERRALS_HEADERS);
+  var stats = computeReferralStats_(ss);
+
+  var staff = {};
+  if (sh.getLastRow() > 1) {
+    var old = sh.getRange(2, 1, sh.getLastRow() - 1, REFERRALS_HEADERS.length).getValues();
+    for (var i = 0; i < old.length; i++) {
+      var key = String(old[i][0] || "").trim();
+      if (key) staff[key] = [old[i][6], old[i][7], old[i][8]];
+    }
+    sh.getRange(2, 1, sh.getLastRow() - 1, REFERRALS_HEADERS.length).clearContent();
+  }
+
+  var phones = Object.keys(stats).sort(function(a, b) {
+    return (stats[b].verified - stats[a].verified) || (stats[b].pending - stats[a].pending);
+  });
+  var out = phones.map(function(phone) {
+    var st = stats[phone];
+    var tier = tierFor_(st.verified).current;
+    var kept = staff[phone] || ["", "", ""];
+    return [
+      "'" + phone,
+      st.name,
+      st.verified,
+      st.pending,
+      tier ? tier.label : "None yet",
+      tier ? tier.freeMonths : 0,
+      kept[0], kept[1], kept[2]
+    ];
+  });
+  if (out.length) {
+    sh.getRange(2, 1, out.length, REFERRALS_HEADERS.length).setValues(out);
+  }
+}
+
+/** Public, rate-limited lookups: keep responses to counts and first names. */
+function lookupAllowed_(kind, key) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var g = "lk_all_" + kind;
+    var gCount = parseInt(cache.get(g) || "0", 10);
+    if (gCount >= 120) return false;
+    cache.put(g, String(gCount + 1), 60);
+    var k = "lk_" + kind + "_" + sha256Hex_(key).slice(0, 24);
+    var count = parseInt(cache.get(k) || "0", 10);
+    if (count >= 8) return false;
+    cache.put(k, String(count + 1), 300);
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+function rateLimited_() {
+  return jsonResponse_({ ok: false, code: "RATE_LIMITED", message: "Too many checks. Please wait a few minutes and try again." });
+}
+
+function handleReferralLookup_(body) {
+  var phone = canonicalNgPhone_(body.whatsapp);
+  if (!phone) {
+    return jsonResponse_({ ok: false, code: "VALIDATION", message: "Enter a valid Nigerian WhatsApp number." });
+  }
+  if (!lookupAllowed_("ref", phone)) return rateLimited_();
+  var st = computeReferralStats_(SpreadsheetApp.getActiveSpreadsheet())[phone] || { verified: 0, pending: 0 };
+  var tier = tierFor_(st.verified);
+  return jsonResponse_({
+    ok: true,
+    data: {
+      verified: st.verified,
+      pending: st.pending,
+      currentTier: tier.current ? tier.current.label : "",
+      freeMonths: tier.current ? tier.current.freeMonths : 0,
+      nextTier: tier.next ? tier.next.label : "",
+      friendsToNextTier: tier.next ? Math.max(0, tier.next.friends - st.verified) : 0
+    }
+  });
+}
+
+function handleVerifyLookup_(body) {
+  var phone = canonicalNgPhone_(body.whatsapp);
+  if (!phone) {
+    return jsonResponse_({ ok: false, code: "VALIDATION", message: "Enter a valid Nigerian WhatsApp number." });
+  }
+  if (!lookupAllowed_("ver", phone)) return rateLimited_();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var rows = readRegistrationRows_(ss);
+  var best = null;
+  for (var i = rows.length - 1; i >= 0; i--) {
+    if (String(rows[i][3] || "").trim() !== phone) continue;
+    var pay = String(rows[i][14] || "Pending").trim();
+    if (!best || (pay.toLowerCase() === "paid" && best.pay.toLowerCase() !== "paid")) {
+      best = { row: rows[i], pay: pay };
+    }
+  }
+  if (!best) {
+    return jsonResponse_({ ok: true, data: { found: false } });
+  }
+  var r = best.row;
+  var partnerId = String(r[28] || "").trim();
+  var partnerFirstName = "";
+  if (partnerId) {
+    var p = readPartners_(ss)[partnerId.toUpperCase()];
+    partnerFirstName = p ? (p.fullName.split(" ")[0] || "") : "";
+  }
+  var payLower = best.pay.toLowerCase();
+  return jsonResponse_({
+    ok: true,
+    data: {
+      found: true,
+      firstName: String(r[2] || "").split(" ")[0] || "Candidate",
+      months: Number(r[10]) || 0,
+      status: payLower === "paid" ? "verified" : (payLower === "rejected" ? "rejected" : "pending"),
+      partnerId: partnerId,
+      partnerFirstName: partnerFirstName
+    }
+  });
+}
+
+function handlePartnerLookup_(body) {
+  var pid = String(body.partnerId || "").trim().toUpperCase();
+  if (!/^AFG-P\d{3,}$/.test(pid)) {
+    return jsonResponse_({ ok: false, code: "VALIDATION", message: "Enter a Partner ID like AFG-P001." });
+  }
+  if (!lookupAllowed_("par", pid)) return rateLimited_();
+  var p = readPartners_(SpreadsheetApp.getActiveSpreadsheet())[pid];
+  if (!p) return jsonResponse_({ ok: true, data: { found: false, partnerId: pid } });
+  return jsonResponse_({
+    ok: true,
+    data: {
+      found: true,
+      partnerId: pid,
+      displayName: p.fullName,
+      status: p.status === "Approved" ? "approved" : (p.status === "Suspended" ? "suspended" : "not_approved")
+    }
+  });
+}
+
+/** Simple trigger: staff changing Payment Status updates the Referrals tab. */
+function onEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    var sh = e.range.getSheet();
+    if (sh.getName() !== "Registrations") return;
+    var c1 = e.range.getColumn();
+    var c2 = c1 + e.range.getNumColumns() - 1;
+    if ((c1 <= 15 && c2 >= 15) || (c1 <= 11 && c2 >= 11) || (c1 <= 30 && c2 >= 26)) {
+      refreshReferralsSheet_();
+    }
+  } catch (err) {
+    // never block staff edits
+  }
+}
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu("AFOGRADE")
+    .addItem("Refresh referral counts", "refreshReferralCountsFromMenu")
+    .addItem("Set up campaign tabs", "setUpCampaignTabs")
+    .addToUi();
+}
+
+function refreshReferralCountsFromMenu() {
+  refreshReferralsSheet_();
+  SpreadsheetApp.getActiveSpreadsheet().toast("Referral counts updated.");
+}
+
+/** Creates the Referrals and Partners tabs, campaign columns and settings rows. */
+function setUpCampaignTabs() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureCampaignHeaders_(ss.getSheetByName("Registrations"));
+  var partners = ensureSheetWithHeaders_(ss, "Partners", PARTNERS_HEADERS);
+  partners.getRange("D2:D1000").setDataValidation(
+    SpreadsheetApp.newDataValidation()
+      .requireValueInList(["Pending", "Approved", "Rejected", "Suspended"], true)
+      .setAllowInvalid(false)
+      .build()
+  );
+  var referrals = ensureSheetWithHeaders_(ss, "Referrals", REFERRALS_HEADERS);
+  referrals.getRange("G2:G1000").setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(["No", "Yes"], true).build()
+  );
+  var settings = ss.getSheetByName("Settings");
+  var keys = settings.getRange(1, 1, settings.getLastRow(), 1).getValues().map(function(r) { return String(r[0]); });
+  var wanted = [
+    ["UTME_EXAM_DATE_ISO", "2027-04-17T08:00:00+01:00", "Date used by the 'days to UTME' countdown (Lagos time)."],
+    ["UTME_EXAM_DATE_CONFIRMED", "FALSE", "TRUE once JAMB announces the date; until then the site says 'estimated'."]
+  ];
+  wanted.forEach(function(w) {
+    if (keys.indexOf(w[0]) === -1) settings.appendRow(w);
+  });
+  refreshReferralsSheet_();
+}

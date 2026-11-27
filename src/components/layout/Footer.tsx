@@ -149,6 +149,18 @@ export function Footer({ socialLinks, isSubpage = false }: FooterProps) {
                 />
               </li>
               <li>
+                <Link href="/verify/" className={styles.footerLink}>
+                  <span className={styles.footerLinkText}>
+                    Verify My Registration / Partner ID
+                  </span>
+                </Link>
+              </li>
+              <li>
+                <Link href="/referrals/" className={styles.footerLink}>
+                  <span className={styles.footerLinkText}>Check My Referrals</span>
+                </Link>
+              </li>
+              <li>
                 <Link href="/privacy/" className={styles.footerLink}>
                   <span className={styles.footerLinkText}>
                     Privacy Notice &amp; Data Protection

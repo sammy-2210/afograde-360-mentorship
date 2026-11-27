@@ -14,6 +14,7 @@ import { FinalCtaSection } from "@/components/sections/FinalCtaSection";
 import { HeroSection } from "@/components/sections/HeroSection";
 import { HowItWorksSection } from "@/components/sections/HowItWorksSection";
 import { ObjectivesSection } from "@/components/sections/ObjectivesSection";
+import { ReferralSection } from "@/components/sections/ReferralSection";
 import { RewardsSection } from "@/components/sections/RewardsSection";
 import { TrackRecordSection } from "@/components/sections/TrackRecordSection";
 import { FloatingWhatsAppButton } from "@/components/ui/FloatingWhatsAppButton";
@@ -29,6 +30,8 @@ export function LandingPageClient() {
         <HeroSection
           uiState={controller.machine.uiState}
           paymentStatus={controller.machine.confirmedRegistration?.paymentStatus}
+          utmeExamDateIso={controller.machine.serverConfig?.utmeExamDateIso}
+          utmeExamDateConfirmed={controller.machine.serverConfig?.utmeExamDateConfirmed}
         />
         <ObjectivesSection />
         <BenefitsSection />
@@ -38,6 +41,7 @@ export function LandingPageClient() {
         <HowItWorksSection />
         <DatesStructureSection serverConfig={controller.machine.serverConfig} />
         <RegistrationSection controller={controller} />
+        <ReferralSection />
         <RewardsSection />
         <ContactSection />
         <FaqSection />
