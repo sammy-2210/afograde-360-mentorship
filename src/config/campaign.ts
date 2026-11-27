@@ -59,3 +59,42 @@ export function buildInviteMessage(referrerName: string, referrerWhatsapp: strin
 export function whatsappShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
+
+/* Partner Programme ------------------------------------------------ */
+
+export const PARTNER_STEPS: readonly string[] = [
+  "Sign up and get your official AFOGRADE Partner ID.",
+  "Register students at ₦3,000/month (minimum 2 months).",
+  "Pay AFOGRADE ₦1,500/month per student and upload proof on your dashboard.",
+  "Keep ₦1,500 per student, every month.",
+];
+
+export const PARTNER_EARNING_EXAMPLES: readonly { students: number; months: number }[] = [
+  { students: 10, months: 2 },
+  { students: 20, months: 4 },
+];
+
+/** Section 10 of the campaign brief. Keep wording in step with /partner-terms. */
+export const PARTNER_TERMS: readonly string[] = [
+  "Only approved partners with a valid Partner ID may register students on AFOGRADE's behalf.",
+  "Partners must charge students exactly ₦3,000 per month, no more, for a minimum of 2 months.",
+  "Partners must pay AFOGRADE ₦1,500 per student per month and register the student on the dashboard within 24 hours of collecting payment.",
+  "Partners keep ₦1,500 per student per month as their earnings.",
+  "Collecting money without registering a student, overcharging, or misrepresenting AFOGRADE leads to immediate suspension, removal and possible legal action.",
+  "AFOGRADE may verify, approve, reject or suspend any partner or registration.",
+  "Partners must not share students' personal details for any other purpose.",
+];
+
+export const PARTNER_DEPARTMENTS = ["Science", "Arts", "Commercial"] as const;
+
+export const PARTNER_PAGES = {
+  landing: "/partners/",
+  dashboard: "/partners/dashboard/",
+  terms: "/partner-terms/",
+} as const;
+
+/** WhatsApp text a partner sends to prospective students. */
+export function buildPartnerShareMessage(partnerName: string, partnerId: string): string {
+  const first = partnerName.trim().split(/\s+/)[0] || "I";
+  return `Hello! I'm ${first}, an approved AFOGRADE Partner (Partner ID: ${partnerId}). I can register you for the AFOGRADE 360+ Mentorship Series for UTME 2027 at ₦3,000/month (minimum 2 months). Check that my Partner ID is genuine before you pay: ${CAMPAIGN_CONFIG.siteUrl}verify/`;
+}

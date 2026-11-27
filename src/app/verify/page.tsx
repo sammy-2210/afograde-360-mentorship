@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BRAND_CONFIG } from "@/config/programme";
 import { CAMPAIGN_CONFIG } from "@/config/campaign";
 import { SubPageShell } from "@/components/layout/SubPageShell";
@@ -29,6 +30,9 @@ export default function VerifyPage() {
         This page shows only a first name, plan length and status. Full phone
         numbers and other students&apos; details are never shown. Checks are
         limited to prevent misuse.
+      </p>
+      <p className={styles.privacy}>
+        Want to register students and earn? <Link href="/partners/">Become an AFOGRADE Partner</Link>.
       </p>
     </SubPageShell>
   );

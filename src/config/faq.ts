@@ -46,7 +46,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "faq-partner-earnings",
     question: "How do partners get paid?",
     answer:
-      "Partners collect ₦3,000 per month from each student, send AFOGRADE's ₦1,500 share, and keep ₦1,500 per student per month. To become a partner, tap “Become a Partner” and message AFOGRADE on WhatsApp.",
+      "Partners collect ₦3,000 per month from each student, send AFOGRADE's ₦1,500 share, and keep ₦1,500 per student per month. To become a partner, tap “Become a Partner” and fill in the sign-up form. Once AFOGRADE approves you, you get a Partner ID (for example AFG-P001) and log in to your Partner Dashboard to register students and track your earnings.",
   },
   {
     id: "faq-eligibility",

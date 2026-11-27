@@ -567,6 +567,7 @@ export interface RegistrationVerification {
   firstName?: string;
   months?: number;
   status?: "verified" | "pending" | "rejected";
+  department?: string;
   partnerId?: string;
   partnerFirstName?: string;
 }
@@ -576,12 +577,13 @@ export interface PartnerVerification {
   partnerId: string;
   displayName?: string;
   status?: "approved" | "suspended" | "not_approved";
+  photoDataUrl?: string;
 }
 
 const LOOKUP_UNAVAILABLE =
   "We could not check right now. Please try again in a minute or message AFOGRADE on WhatsApp.";
 
-async function postLookup(body: Record<string, string>): Promise<LookupResult<Record<string, unknown>>> {
+async function postLookup(body: Record<string, string | boolean>): Promise<LookupResult<Record<string, unknown>>> {
   if (!isAppsScriptConfigured()) return { ok: false, message: LOOKUP_UNAVAILABLE };
   try {
     const response = await fetchWithTimeout(
@@ -641,6 +643,7 @@ export async function verifyRegistration(
       found: d.found === true,
       firstName: str(d.firstName, 30),
       months: num(d.months),
+      department: str(d.department, 20),
       status:
         status === "verified" || status === "rejected" ? status : "pending",
       partnerId: str(d.partnerId, 20),
@@ -649,8 +652,11 @@ export async function verifyRegistration(
   };
 }
 
-export async function verifyPartner(partnerId: string): Promise<LookupResult<PartnerVerification>> {
-  const res = await postLookup({ action: "partner", partnerId });
+export async function verifyPartner(
+  partnerId: string,
+  includePhoto = false
+): Promise<LookupResult<PartnerVerification>> {
+  const res = await postLookup({ action: "partner", partnerId, includePhoto });
   if (!res.ok) return res;
   const d = res.data;
   const status = str(d.status);
@@ -662,6 +668,188 @@ export async function verifyPartner(partnerId: string): Promise<LookupResult<Par
       displayName: str(d.displayName),
       status:
         status === "approved" || status === "suspended" ? status : "not_approved",
+      photoDataUrl: dataImage(d.photoDataUrl),
+    },
+  };
+}
+
+/** Only accept inline JPEG/PNG data URLs from the backend. */
+function dataImage(v: unknown): string {
+  return typeof v === "string" && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : "";
+}
+
+/* ------------------------------------------------------------------ *
+ * Partner Programme (sign-up, login, dashboard, register a student)
+ * ------------------------------------------------------------------ */
+
+export type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: string; message: string; fieldErrors?: Record<string, string> };
+
+const UPLOAD_TIMEOUT_MS = 45000;
+
+async function postAction(
+  body: Record<string, unknown>,
+  timeoutMs = UPLOAD_TIMEOUT_MS
+): Promise<ActionResult<Record<string, unknown>>> {
+  if (!isAppsScriptConfigured()) return { ok: false, code: "CONFIG_INVALID", message: LOOKUP_UNAVAILABLE };
+  try {
+    const response = await fetchWithTimeout(
+      PUBLIC_ENV.appsScriptUrl,
+      {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body),
+      },
+      timeoutMs
+    );
+    if (!response.ok) return { ok: false, code: "SERVER_ERROR", message: LOOKUP_UNAVAILABLE };
+    const parsed: unknown = await response.json();
+    if (isRecord(parsed) && parsed.ok === true && isRecord(parsed.data)) {
+      return { ok: true, data: parsed.data };
+    }
+    const fieldErrors: Record<string, string> = {};
+    if (isRecord(parsed) && isRecord(parsed.fieldErrors)) {
+      for (const [k, v] of Object.entries(parsed.fieldErrors)) {
+        if (typeof v === "string") fieldErrors[k] = v.slice(0, 200);
+      }
+    }
+    return {
+      ok: false,
+      code: isRecord(parsed) && typeof parsed.code === "string" ? parsed.code : "UNKNOWN",
+      message:
+        isRecord(parsed) && typeof parsed.message === "string" && parsed.message.trim()
+          ? parsed.message.trim().slice(0, 240)
+          : LOOKUP_UNAVAILABLE,
+      fieldErrors,
+    };
+  } catch {
+    return {
+      ok: false,
+      code: "NETWORK",
+      message:
+        "The connection dropped before we got an answer. Check your internet and try again; if you were submitting, check your list first so you don't send it twice.",
+    };
+  }
+}
+
+export interface PartnerApplication {
+  fullName: string;
+  whatsapp: string;
+  email: string;
+  state: string;
+  occupation: string;
+  reachPlan: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  pin: string;
+  agreeTerms: boolean;
+  photo: string;
+  validId?: string;
+}
+
+export function applyAsPartner(application: PartnerApplication, turnstileToken: string, honeypot: string) {
+  return postAction({ action: "partnerApply", application, turnstileToken, honeypot });
+}
+
+export interface PartnerStudentRow {
+  registrationId: string;
+  fullName: string;
+  maskedWhatsapp: string;
+  department: string;
+  months: number;
+  dateRegistered: string;
+  status: "verified" | "pending" | "rejected";
+  reason: string;
+  earningsNgn: number;
+}
+
+export interface PartnerDashboardData {
+  partner: { partnerId: string; fullName: string; state: string; photoDataUrl: string };
+  totals: { registered: number; verified: number; pending: number; rejected: number; earnedNgn: number };
+  students: PartnerStudentRow[];
+  shareNgn: number;
+  plans: { months: number; available: boolean }[];
+  registrationOpen: boolean;
+}
+
+export function parsePartnerDashboard(d: Record<string, unknown>): PartnerDashboardData {
+  const p = isRecord(d.partner) ? d.partner : {};
+  const t = isRecord(d.totals) ? d.totals : {};
+  const students = Array.isArray(d.students) ? d.students.filter(isRecord) : [];
+  const plans = Array.isArray(d.plans) ? d.plans.filter(isRecord) : [];
+  return {
+    partner: {
+      partnerId: str(p.partnerId, 20),
+      fullName: str(p.fullName),
+      state: str(p.state, 30),
+      photoDataUrl: dataImage(p.photoDataUrl),
+    },
+    totals: {
+      registered: num(t.registered),
+      verified: num(t.verified),
+      pending: num(t.pending),
+      rejected: num(t.rejected),
+      earnedNgn: num(t.earnedNgn),
+    },
+    students: students.map((s) => {
+      const status = str(s.status);
+      return {
+        registrationId: str(s.registrationId, 20),
+        fullName: str(s.fullName),
+        maskedWhatsapp: str(s.maskedWhatsapp, 14),
+        department: str(s.department, 20),
+        months: num(s.months),
+        dateRegistered: str(s.dateRegistered, 10),
+        status: status === "verified" || status === "rejected" ? status : "pending",
+        reason: str(s.reason, 140),
+        earningsNgn: num(s.earningsNgn),
+      };
+    }),
+    shareNgn: num(d.shareNgn) || 1500,
+    plans: plans.map((pl) => ({ months: num(pl.months), available: pl.available === true })),
+    registrationOpen: d.registrationOpen === true,
+  };
+}
+
+export async function partnerLogin(whatsapp: string, pin: string) {
+  const res = await postAction({ action: "partnerLogin", whatsapp, pin }, STATUS_TIMEOUT_MS * 2);
+  if (!res.ok) return res;
+  return {
+    ok: true as const,
+    data: { token: str(res.data.token, 80), dashboard: parsePartnerDashboard(res.data) },
+  };
+}
+
+export async function loadPartnerDashboard(token: string) {
+  const res = await postAction({ action: "partnerDashboard", token }, STATUS_TIMEOUT_MS * 2);
+  if (!res.ok) return res;
+  return { ok: true as const, data: parsePartnerDashboard(res.data) };
+}
+
+export interface PartnerStudentInput {
+  fullName: string;
+  whatsapp: string;
+  department: "Science" | "Arts" | "Commercial" | "";
+  subjects: string[];
+  state: string;
+  months: number;
+  transactionRef: string;
+  screenshot: string;
+  declaration: boolean;
+}
+
+export async function registerStudentAsPartner(token: string, student: PartnerStudentInput) {
+  const res = await postAction({ action: "partnerRegisterStudent", token, student });
+  if (!res.ok) return res;
+  return {
+    ok: true as const,
+    data: {
+      registrationId: str(res.data.registrationId, 20),
+      firstName: str(res.data.firstName, 30),
+      months: num(res.data.months),
+      amountNgn: num(res.data.amountNgn),
     },
   };
 }

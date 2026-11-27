@@ -1,13 +1,10 @@
 "use client";
 
-import { CAMPAIGN_CONFIG } from "@/config/campaign";
+import Link from "next/link";
+import { CAMPAIGN_CONFIG, PARTNER_PAGES } from "@/config/campaign";
 import { trackEvent } from "@/lib/analytics";
 import { formatNaira } from "@/lib/validation";
 import styles from "./ChristmasCampaign.module.css";
-
-const PARTNER_ENQUIRY_URL = `https://wa.me/${CAMPAIGN_CONFIG.proofWhatsAppNumber}?text=${encodeURIComponent(
-  "Hello AFOGRADE, I want to become an AFOGRADE Partner for the Christmas Impact Campaign. Please send me the sign-up details."
-)}`;
 
 /** Christmas Impact Campaign hero banner (replaces the old deadline countdown). */
 export function ChristmasCampaignBanner() {
@@ -39,15 +36,13 @@ export function ChristmasCampaignBanner() {
             Know UTME students? Get them into the tutorial and earn{" "}
             <strong>{formatNaira(CAMPAIGN_CONFIG.partnerShareNgn)} per student, every month.</strong>
           </p>
-          <a
-            href={PARTNER_ENQUIRY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href={PARTNER_PAGES.landing}
             className={`${styles.cardButton} ${styles.cardButtonAlt}`}
-            onClick={() => trackEvent("whatsapp_cta_clicked", { cta_location: "campaign_partner" })}
+            onClick={() => trackEvent("register_cta_clicked", { cta_location: "campaign_partner" })}
           >
             Become a Partner
-          </a>
+          </Link>
         </div>
       </div>
 

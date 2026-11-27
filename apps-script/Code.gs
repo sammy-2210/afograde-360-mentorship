@@ -24,7 +24,22 @@ var REFERRAL_TIERS = [
   { friends: 20, freeMonths: 4, label: "FULL PROGRAMME UNLOCKED" }
 ];
 var REFERRALS_HEADERS = ["Referrer WhatsApp", "Referrer Name", "Verified Friends", "Pending Friends", "Current Tier", "Free Months Earned", "Reward Fulfilled", "Fulfilled Date", "Fulfilment Note"];
-var PARTNERS_HEADERS = ["Partner ID", "Full Name", "WhatsApp Number", "Status", "State", "Date Approved", "Notes"];
+// Columns 1-7 are read by older code: only ever add columns at the end.
+var PARTNERS_HEADERS = [
+  "Partner ID", "Full Name", "WhatsApp Number", "Status", "State", "Date Approved", "Notes",
+  "Applied At", "Email", "Occupation", "How They Will Reach Students",
+  "Bank Name", "Account Number", "Account Name", "Passport Photo", "Valid ID",
+  "Reason (Reject / Suspend)", "Approval WhatsApp Link", "PIN Hash"
+];
+var PARTNER_STATUSES = ["Pending", "Approved", "Rejected", "Suspended"];
+// Registrations columns 31-34, filled when a partner registers a student.
+var PARTNER_STUDENT_HEADERS = ["Department", "Transaction Reference", "Payment Screenshot", "Registered Via"];
+var REG_WIDTH = 25 + CAMPAIGN_HEADERS.length + PARTNER_STUDENT_HEADERS.length; // 34
+// Partner sign-up and "Register a Student" carry compressed images.
+var MAX_UPLOAD_BODY_BYTES = 1500000;
+var UPLOAD_ACTIONS = { partnerApply: true, partnerRegisterStudent: true };
+var PARTNER_SESSION_SECONDS = 6 * 60 * 60;
+var SITE_URL = "https://www.afogradementorshipseries.com";
 
 var ALLOWED_STATES_NG = [
   "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno",
@@ -86,12 +101,15 @@ function doPost(e) {
     if (!e || !e.postData || typeof e.postData.contents !== "string") {
       return jsonResponse_({ ok: false, code: "VALIDATION", message: "Missing request body." });
     }
-    if (e.postData.contents.length > MAX_BODY_BYTES) {
+    if (e.postData.contents.length > MAX_UPLOAD_BODY_BYTES) {
       return jsonResponse_({ ok: false, code: "VALIDATION", message: "Request payload exceeds size limit." });
     }
 
     var body = JSON.parse(e.postData.contents);
     var action = String(body.action || "");
+    if (e.postData.contents.length > MAX_BODY_BYTES && !UPLOAD_ACTIONS[action]) {
+      return jsonResponse_({ ok: false, code: "VALIDATION", message: "Request payload exceeds size limit." });
+    }
 
     if (action === "status") {
       return handleStatusRecovery_(body, corr);
@@ -107,6 +125,18 @@ function doPost(e) {
     }
     if (action === "partner") {
       return handlePartnerLookup_(body);
+    }
+    if (action === "partnerApply") {
+      return handlePartnerApply_(body, corr);
+    }
+    if (action === "partnerLogin") {
+      return handlePartnerLogin_(body);
+    }
+    if (action === "partnerDashboard") {
+      return handlePartnerDashboard_(body);
+    }
+    if (action === "partnerRegisterStudent") {
+      return handlePartnerRegisterStudent_(body, corr);
     }
 
     return jsonResponse_({ ok: false, code: "VALIDATION", message: "Unsupported action." });
@@ -978,14 +1008,15 @@ function cleanName_(raw) {
 }
 
 function ensureCampaignHeaders_(regSheet) {
-  var needed = 25 + CAMPAIGN_HEADERS.length;
+  var needed = REG_WIDTH;
   if (regSheet.getMaxColumns() < needed) {
     regSheet.insertColumnsAfter(regSheet.getMaxColumns(), needed - regSheet.getMaxColumns());
   }
-  var range = regSheet.getRange(1, 26, 1, CAMPAIGN_HEADERS.length);
+  var headers = CAMPAIGN_HEADERS.concat(PARTNER_STUDENT_HEADERS);
+  var range = regSheet.getRange(1, 26, 1, headers.length);
   var current = range.getValues()[0];
-  if (String(current[0] || "") !== CAMPAIGN_HEADERS[0]) {
-    range.setValues([CAMPAIGN_HEADERS]).setFontWeight("bold");
+  if (String(current[0] || "") !== headers[0] || String(current[headers.length - 1] || "") !== headers[headers.length - 1]) {
+    range.setValues([headers]).setFontWeight("bold");
   }
 }
 
@@ -1001,19 +1032,20 @@ function ensureSheetWithHeaders_(ss, name, headers) {
   return sh;
 }
 
-/** Approved partners keyed by upper-case Partner ID. */
+/** Partners keyed by upper-case Partner ID (rows without an ID are skipped). */
 function readPartners_(ss) {
-  var sh = ensureSheetWithHeaders_(ss, "Partners", PARTNERS_HEADERS);
+  var sh = ensurePartnersSheet_(ss);
   var out = {};
   if (sh.getLastRow() < 2) return out;
-  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues();
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 15).getValues();
   for (var i = 0; i < rows.length; i++) {
     var id = String(rows[i][0] || "").trim().toUpperCase();
     if (!id) continue;
     out[id] = {
       id: id,
       fullName: String(rows[i][1] || "").trim(),
-      status: String(rows[i][3] || "Pending").trim()
+      status: String(rows[i][3] || "Pending").trim(),
+      photoUrl: String(rows[i][14] || "").trim()
     };
   }
   return out;
@@ -1094,11 +1126,11 @@ function findRegistrationRowById_(regSheet, regId) {
 function readRegistrationRows_(ss) {
   var regSheet = ss.getSheetByName("Registrations");
   if (!regSheet || regSheet.getLastRow() < 2) return [];
-  var width = Math.min(30, regSheet.getMaxColumns());
+  var width = Math.min(REG_WIDTH, regSheet.getMaxColumns());
   var rows = regSheet.getRange(2, 1, regSheet.getLastRow() - 1, width).getValues();
-  // Pad short rows so the campaign columns (26-30) always exist as "".
+  // Pad short rows so the campaign columns (26-34) always exist as "".
   for (var i = 0; i < rows.length; i++) {
-    while (rows[i].length < 30) rows[i].push("");
+    while (rows[i].length < REG_WIDTH) rows[i].push("");
   }
   return rows;
 }
@@ -1268,6 +1300,7 @@ function handleVerifyLookup_(body) {
       found: true,
       firstName: String(r[2] || "").split(" ")[0] || "Candidate",
       months: Number(r[10]) || 0,
+      department: String(r[30] || "").trim(),
       status: payLower === "paid" ? "verified" : (payLower === "rejected" ? "rejected" : "pending"),
       partnerId: partnerId,
       partnerFirstName: partnerFirstName
@@ -1283,13 +1316,16 @@ function handlePartnerLookup_(body) {
   if (!lookupAllowed_("par", pid)) return rateLimited_();
   var p = readPartners_(SpreadsheetApp.getActiveSpreadsheet())[pid];
   if (!p) return jsonResponse_({ ok: true, data: { found: false, partnerId: pid } });
+  var approved = p.status === "Approved";
   return jsonResponse_({
     ok: true,
     data: {
       found: true,
       partnerId: pid,
       displayName: p.fullName,
-      status: p.status === "Approved" ? "approved" : (p.status === "Suspended" ? "suspended" : "not_approved")
+      status: approved ? "approved" : (p.status === "Suspended" ? "suspended" : "not_approved"),
+      // The Verify page shows the photo so students can recognise the partner.
+      photoDataUrl: approved && body.includePhoto === true ? partnerPhotoDataUrl_(pid, p.photoUrl) : ""
     }
   });
 }
@@ -1299,6 +1335,13 @@ function onEdit(e) {
   try {
     if (!e || !e.range) return;
     var sh = e.range.getSheet();
+    if (sh.getName() === "Partners") {
+      var pc1 = e.range.getColumn();
+      if (pc1 <= 4 && pc1 + e.range.getNumColumns() - 1 >= 4) {
+        assignPartnerIds_(sh, e.range.getRow(), e.range.getNumRows());
+      }
+      return;
+    }
     if (sh.getName() !== "Registrations") return;
     var c1 = e.range.getColumn();
     var c2 = c1 + e.range.getNumColumns() - 1;
@@ -1315,6 +1358,7 @@ function onOpen() {
     .createMenu("AFOGRADE")
     .addItem("Refresh referral counts", "refreshReferralCountsFromMenu")
     .addItem("Set up campaign tabs", "setUpCampaignTabs")
+    .addItem("Give Partner IDs to approved partners", "assignPartnerIdsFromMenu")
     .addToUi();
 }
 
@@ -1327,13 +1371,7 @@ function refreshReferralCountsFromMenu() {
 function setUpCampaignTabs() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   ensureCampaignHeaders_(ss.getSheetByName("Registrations"));
-  var partners = ensureSheetWithHeaders_(ss, "Partners", PARTNERS_HEADERS);
-  partners.getRange("D2:D1000").setDataValidation(
-    SpreadsheetApp.newDataValidation()
-      .requireValueInList(["Pending", "Approved", "Rejected", "Suspended"], true)
-      .setAllowInvalid(false)
-      .build()
-  );
+  ensurePartnersSheet_(ss);
   var referrals = ensureSheetWithHeaders_(ss, "Referrals", REFERRALS_HEADERS);
   referrals.getRange("G2:G1000").setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(["No", "Yes"], true).build()
@@ -1348,4 +1386,529 @@ function setUpCampaignTabs() {
     if (keys.indexOf(w[0]) === -1) settings.appendRow(w);
   });
   refreshReferralsSheet_();
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Partner Programme: sign-up, approval, login and dashboard
+ *
+ * Staff approve a partner by setting Status = Approved in the Partners
+ * tab. onEdit then gives them the next Partner ID (AFG-P001, ...), fills
+ * Date Approved and writes a WhatsApp link with the approval message.
+ * Uploads go to a private Drive folder owned by the script owner.
+ * ------------------------------------------------------------------ */
+
+/** Partners tab with the full header row and the Status dropdown. */
+function ensurePartnersSheet_(ss) {
+  var sh = ss.getSheetByName("Partners");
+  if (!sh) sh = ss.insertSheet("Partners");
+  var last = PARTNERS_HEADERS.length;
+  var head = sh.getRange(1, 1, 1, last).getValues()[0];
+  if (String(head[0] || "") !== PARTNERS_HEADERS[0] || String(head[last - 1] || "") !== PARTNERS_HEADERS[last - 1]) {
+    sh.getRange(1, 1, 1, last).setValues([PARTNERS_HEADERS]).setFontWeight("bold");
+    try {
+      sh.setFrozenRows(1);
+      sh.getRange("D2:D2000").setDataValidation(
+        SpreadsheetApp.newDataValidation().requireValueInList(PARTNER_STATUSES, true).setAllowInvalid(false).build()
+      );
+    } catch (err) {
+      // formatting only
+    }
+  }
+  return sh;
+}
+
+/** Every partner row (applications included), with its sheet row number. */
+function readPartnerRecords_(ss) {
+  var sh = ensurePartnersSheet_(ss);
+  var out = [];
+  if (sh.getLastRow() < 2) return out;
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, PARTNERS_HEADERS.length).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    out.push({
+      row: i + 2,
+      id: String(r[0] || "").trim().toUpperCase(),
+      fullName: String(r[1] || "").trim(),
+      phone: canonicalNgPhone_(r[2]),
+      status: String(r[3] || "Pending").trim() || "Pending",
+      state: String(r[4] || "").trim(),
+      photoUrl: String(r[14] || "").trim(),
+      reason: String(r[16] || "").trim(),
+      pinHash: String(r[18] || "").trim()
+    });
+  }
+  return out;
+}
+
+function findPartnerByPhone_(ss, phone) {
+  var recs = readPartnerRecords_(ss);
+  for (var i = recs.length - 1; i >= 0; i--) {
+    if (recs[i].phone === phone) return recs[i];
+  }
+  return null;
+}
+
+function formatPartnerId_(n) {
+  return "AFG-P" + ("000" + String(n)).slice(-Math.max(3, String(n).length));
+}
+
+/** Gives every Approved row without an ID the next sequential Partner ID. */
+function assignPartnerIds_(sh, fromRow, numRows) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return 0;
+  try {
+    var last = sh.getLastRow();
+    if (last < 2) return 0;
+    var all = sh.getRange(2, 1, last - 1, 6).getValues();
+    var maxN = 0;
+    for (var i = 0; i < all.length; i++) {
+      var m = /^AFG-P(\d+)$/i.exec(String(all[i][0] || "").trim());
+      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+    }
+    var start = Math.max(2, fromRow || 2);
+    var end = numRows ? Math.min(last, start + numRows - 1) : last;
+    var given = 0;
+    for (var row = start; row <= end; row++) {
+      var r = all[row - 2];
+      if (String(r[3] || "").trim() !== "Approved" || String(r[0] || "").trim()) continue;
+      maxN++;
+      var pid = formatPartnerId_(maxN);
+      var name = String(r[1] || "").trim();
+      var phone = canonicalNgPhone_(r[2]);
+      sh.getRange(row, 1).setValue(pid);
+      if (!String(r[5] || "").trim()) {
+        sh.getRange(row, 6).setValue(Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd"));
+      }
+      if (phone) {
+        var msg = "Hello " + (name.split(" ")[0] || "") + ", approved! Your AFOGRADE Partner ID is " + pid +
+          ". Log in to your Partner Dashboard with your WhatsApp number and PIN: " + SITE_URL + "/partners/dashboard/";
+        sh.getRange(row, 18).setValue("https://wa.me/" + phone.slice(1) + "?text=" + encodeURIComponent(msg));
+      }
+      given++;
+    }
+    return given;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function assignPartnerIdsFromMenu() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var n = assignPartnerIds_(ensurePartnersSheet_(ss), 2, 0);
+  ss.toast(n ? n + " Partner ID(s) given. Send each partner the WhatsApp link in column R." : "No approved partner was waiting for an ID.");
+}
+
+/** Salted, peppered, iterated SHA-256 of a 4-6 digit PIN. */
+function hashPin_(pin, salt) {
+  var pepper = PropertiesService.getScriptProperties().getProperty("RECOVERY_PEPPER") || "afograde-default-pepper";
+  var h = salt + ":" + pin;
+  for (var i = 0; i < 500; i++) {
+    var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, pepper + ":" + h, Utilities.Charset.UTF_8);
+    h = "";
+    for (var j = 0; j < d.length; j++) h += ("0" + ((d[j] + 256) % 256).toString(16)).slice(-2);
+  }
+  return "v1$" + salt + "$" + h;
+}
+
+function checkPin_(pin, stored) {
+  var parts = String(stored || "").split("$");
+  if (parts.length !== 3 || parts[0] !== "v1") return false;
+  return hashPin_(pin, parts[1]) === stored;
+}
+
+/** Counts attempts per key; false once `max` is reached inside `ttl` seconds. */
+function attemptAllowed_(key, max, ttl) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var k = "att_" + sha256Hex_(key).slice(0, 24);
+    var n = parseInt(cache.get(k) || "0", 10);
+    if (n >= max) return false;
+    cache.put(k, String(n + 1), ttl);
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+function uploadsFolder_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty("UPLOADS_FOLDER_ID");
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) { /* recreate below */ }
+  }
+  var folder = DriveApp.createFolder("AFOGRADE Partner Uploads (private, do not share)");
+  props.setProperty("UPLOADS_FOLDER_ID", folder.getId());
+  return folder;
+}
+
+/** Decodes a JPEG/PNG data URL; checks the file signature and size. */
+function decodeImage_(dataUrl, maxBytes) {
+  var m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+\/=]+)$/.exec(String(dataUrl || ""));
+  if (!m) return null;
+  var bytes = Utilities.base64Decode(m[2]);
+  if (!bytes || bytes.length < 100 || bytes.length > maxBytes) return null;
+  var b0 = (bytes[0] + 256) % 256, b1 = (bytes[1] + 256) % 256;
+  var isJpeg = b0 === 0xFF && b1 === 0xD8;
+  var isPng = b0 === 0x89 && b1 === 0x50;
+  if (!(m[1] === "jpeg" ? isJpeg : isPng)) return null;
+  return { bytes: bytes, mime: "image/" + m[1], ext: m[1] === "jpeg" ? "jpg" : "png" };
+}
+
+function saveUpload_(img, name) {
+  var blob = Utilities.newBlob(img.bytes, img.mime, name + "." + img.ext);
+  return uploadsFolder_().createFile(blob).getUrl();
+}
+
+function driveIdFromUrl_(url) {
+  var m = /\/d\/([A-Za-z0-9_-]{10,})/.exec(String(url || "")) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(String(url || ""));
+  return m ? m[1] : "";
+}
+
+/** Small passport photo as a data URL for the dashboard, ID card and Verify page. */
+function partnerPhotoDataUrl_(pid, photoUrl) {
+  var fileId = driveIdFromUrl_(photoUrl);
+  if (!fileId) return "";
+  var cache = CacheService.getScriptCache();
+  var key = "pp_" + fileId.slice(0, 40);
+  try {
+    var hit = cache.get(key);
+    if (hit) return hit;
+  } catch (e) { /* ignore */ }
+  try {
+    var blob = DriveApp.getFileById(fileId).getBlob();
+    var url = "data:" + blob.getContentType() + ";base64," + Utilities.base64Encode(blob.getBytes());
+    if (url.length < 90000) {
+      try { cache.put(key, url, 21600); } catch (e2) { /* too big for cache */ }
+    }
+    return url;
+  } catch (err) {
+    return "";
+  }
+}
+
+function shortText_(raw, max) {
+  var t = String(raw || "").replace(/[<>\u0000-\u001F]/g, " ").replace(/\s+/g, " ").trim();
+  return t.length > max ? t.slice(0, max) : t;
+}
+
+function handlePartnerApply_(body, corr) {
+  var a = body.application || {};
+  if (String(body.honeypot || "").trim() !== "") {
+    return jsonResponse_({ ok: false, code: "VALIDATION", message: "Request rejected." });
+  }
+  var fieldErrors = {};
+  var fullName = cleanName_(a.fullName);
+  if (!fullName) fieldErrors.fullName = "Enter your full name.";
+  var phone = canonicalNgPhone_(a.whatsapp);
+  if (!phone) fieldErrors.whatsapp = "Enter a valid Nigerian WhatsApp number, e.g. 08012345678.";
+  var email = String(a.email || "").trim().toLowerCase();
+  if (email && (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email))) {
+    fieldErrors.email = "Enter a valid email address, or leave it blank.";
+  }
+  var state = String(a.state || "").trim();
+  if (ALLOWED_STATES_NG.indexOf(state) === -1) fieldErrors.state = "Select your state of residence.";
+  var occupation = shortText_(a.occupation, 60);
+  if (occupation.length < 2) fieldErrors.occupation = "Tell us your occupation or role.";
+  var reach = shortText_(a.reachPlan, 300);
+  if (reach.length < 5) fieldErrors.reachPlan = "Tell us briefly how you will reach students.";
+  var bankName = shortText_(a.bankName, 60);
+  var accountNumber = String(a.accountNumber || "").replace(/\s+/g, "");
+  if (accountNumber && !/^\d{10}$/.test(accountNumber)) fieldErrors.accountNumber = "Account numbers have 10 digits.";
+  var accountName = shortText_(a.accountName, 80);
+  var pin = String(a.pin || "");
+  if (!/^\d{4,6}$/.test(pin)) fieldErrors.pin = "Choose a PIN of 4 to 6 digits.";
+  if (a.agreeTerms !== true) fieldErrors.agreeTerms = "You must agree to the AFOGRADE Partner Terms.";
+  var photo = decodeImage_(a.photo, 400000);
+  if (!photo) fieldErrors.photo = "Upload a clear passport photograph (JPG or PNG).";
+  var validId = a.validId ? decodeImage_(a.validId, 900000) : null;
+  if (a.validId && !validId) fieldErrors.validId = "That ID file could not be read. Upload a JPG or PNG photo of it.";
+
+  if (Object.keys(fieldErrors).length) {
+    return jsonResponse_({ ok: false, code: "VALIDATION", message: "Please correct the highlighted fields.", fieldErrors: fieldErrors });
+  }
+  if (!attemptAllowed_("apply|" + phone, 4, 3600)) return rateLimited_();
+  if (!verifyTurnstileToken_(String(body.turnstileToken || ""))) {
+    return jsonResponse_({ ok: false, code: "TURNSTILE_FAILED", message: "Security check expired. Please complete it again." });
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return jsonResponse_({ ok: false, code: "BUSY", message: "We are busy right now. Please try again in a minute." });
+  }
+  try {
+    var existing = findPartnerByPhone_(ss, phone);
+    if (existing) {
+      var msg = existing.status === "Approved"
+        ? "You are already an approved partner. Log in to your Partner Dashboard."
+        : existing.status === "Pending"
+          ? "We already have your application. It is under review; we will contact you on WhatsApp."
+          : "This number already has a partner record. Contact AFOGRADE on WhatsApp 0806 640 2077.";
+      return jsonResponse_({ ok: false, code: "DUPLICATE", message: msg, fieldErrors: { whatsapp: msg } });
+    }
+    var stamp = Utilities.formatDate(new Date(), TZ, "yyyyMMdd-HHmmss");
+    var tag = stamp + "_" + phone.slice(-4);
+    var photoUrl = saveUpload_(photo, "partner-photo_" + tag);
+    var idUrl = validId ? saveUpload_(validId, "partner-id_" + tag) : "";
+    var sh = ensurePartnersSheet_(ss);
+    sh.appendRow([
+      "",
+      sanitizeSheetCell_(fullName),
+      sanitizeSheetCell_(phone),
+      "Pending",
+      state,
+      "",
+      "",
+      Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss"),
+      sanitizeSheetCell_(email),
+      sanitizeSheetCell_(occupation),
+      sanitizeSheetCell_(reach),
+      sanitizeSheetCell_(bankName),
+      accountNumber ? "'" + accountNumber : "",
+      sanitizeSheetCell_(accountName),
+      photoUrl,
+      idUrl,
+      "",
+      "",
+      hashPin_(pin, Utilities.getUuid().replace(/-/g, "").slice(0, 16))
+    ]);
+    SpreadsheetApp.flush();
+  } catch (err) {
+    logSafeError_("partnerApply", "SERVER_ERROR", corr);
+    return jsonResponse_({ ok: false, code: "SERVER_ERROR", message: "We could not save your application. Please try again." });
+  } finally {
+    lock.releaseLock();
+  }
+  return jsonResponse_({ ok: true, data: { status: "pending", firstName: fullName.split(" ")[0] } });
+}
+
+/** Rejects login/dashboard use for anyone who is not Approved. */
+function partnerStatusError_(rec) {
+  if (rec.status === "Pending") {
+    return { code: "PENDING", message: "Your application is under review. We'll contact you on WhatsApp once you're approved." };
+  }
+  if (rec.status === "Suspended") {
+    return { code: "SUSPENDED", message: "Your partner account is suspended. Contact AFOGRADE on WhatsApp 0806 640 2077." };
+  }
+  if (rec.status !== "Approved" || !rec.id) {
+    return { code: "NOT_APPROVED", message: "Your partner application was not approved. Contact AFOGRADE on WhatsApp 0806 640 2077." };
+  }
+  return null;
+}
+
+function handlePartnerLogin_(body) {
+  var phone = canonicalNgPhone_(body.whatsapp);
+  var pin = String(body.pin || "");
+  if (!phone || !/^\d{4,6}$/.test(pin)) {
+    return jsonResponse_({ ok: false, code: "VALIDATION", message: "Enter your WhatsApp number and your 4-6 digit PIN." });
+  }
+  if (!attemptAllowed_("login|" + phone, 6, 900)) {
+    return jsonResponse_({ ok: false, code: "RATE_LIMITED", message: "Too many attempts. Wait 15 minutes, or contact AFOGRADE on WhatsApp to reset your PIN." });
+  }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var rec = findPartnerByPhone_(ss, phone);
+  if (!rec || !checkPin_(pin, rec.pinHash)) {
+    return jsonResponse_({ ok: false, code: "BAD_LOGIN", message: "Wrong WhatsApp number or PIN." });
+  }
+  var bad = partnerStatusError_(rec);
+  if (bad) return jsonResponse_({ ok: false, code: bad.code, message: bad.message });
+  var token = "pt_" + Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+  CacheService.getScriptCache().put("ps_" + sha256Hex_(token).slice(0, 40), phone, PARTNER_SESSION_SECONDS);
+  var data = buildPartnerDashboard_(ss, rec);
+  data.token = token;
+  return jsonResponse_({ ok: true, data: data });
+}
+
+/** Partner record for a session token, or a jsonResponse_ error. */
+function partnerFromToken_(ss, token) {
+  token = String(token || "");
+  var expired = jsonResponse_({ ok: false, code: "SESSION_EXPIRED", message: "Your session has ended. Please log in again." });
+  if (!/^pt_[a-f0-9]{64}$/.test(token)) return { error: expired };
+  var phone = CacheService.getScriptCache().get("ps_" + sha256Hex_(token).slice(0, 40));
+  if (!phone) return { error: expired };
+  var rec = findPartnerByPhone_(ss, phone);
+  if (!rec) return { error: expired };
+  var bad = partnerStatusError_(rec);
+  if (bad) return { error: jsonResponse_({ ok: false, code: bad.code, message: bad.message }) };
+  return { rec: rec };
+}
+
+function maskPhone_(canonical) {
+  var local = String(canonical || "").replace(/^\+234/, "0");
+  return local.length === 11 ? local.slice(0, 4) + "****" + local.slice(-3) : "";
+}
+
+function buildPartnerDashboard_(ss, rec) {
+  var cfg = readValidatedSettings_();
+  var share = cfg.valid && cfg.plans.length ? cfg.plans[0].monthlyPriceNgn : 1500;
+  var rows = readRegistrationRows_(ss);
+  var students = [];
+  var totals = { registered: 0, verified: 0, pending: 0, rejected: 0, earnedNgn: 0 };
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (String(r[28] || "").trim().toUpperCase() !== rec.id) continue;
+    var pay = String(r[14] || "Pending").trim().toLowerCase();
+    var status = pay === "paid" ? "verified" : (pay === "rejected" ? "rejected" : "pending");
+    var months = Number(r[10]) || 0;
+    var earned = status === "verified" ? share * months : 0;
+    totals.registered++;
+    totals[status]++;
+    totals.earnedNgn += earned;
+    var when = r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, "yyyy-MM-dd") : String(r[1] || "").slice(0, 10);
+    students.push({
+      registrationId: String(r[0] || ""),
+      fullName: String(r[2] || ""),
+      maskedWhatsapp: maskPhone_(r[3]),
+      department: String(r[30] || ""),
+      months: months,
+      dateRegistered: when,
+      status: status,
+      reason: status === "rejected" ? shortText_(r[24], 140) : "",
+      earningsNgn: earned
+    });
+  }
+  students.reverse();
+  return {
+    partner: {
+      partnerId: rec.id,
+      fullName: rec.fullName,
+      status: "approved",
+      state: rec.state,
+      photoDataUrl: partnerPhotoDataUrl_(rec.id, rec.photoUrl)
+    },
+    totals: totals,
+    students: students,
+    shareNgn: share,
+    plans: cfg.valid ? cfg.plans.map(function(p) { return { months: p.months, available: p.available }; }) : [],
+    registrationOpen: cfg.valid && cfg.registrationState === "OPEN"
+  };
+}
+
+function handlePartnerDashboard_(body) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var auth = partnerFromToken_(ss, body.token);
+  if (auth.error) return auth.error;
+  return jsonResponse_({ ok: true, data: buildPartnerDashboard_(ss, auth.rec) });
+}
+
+var PARTNER_DEPARTMENTS = ["Science", "Arts", "Commercial"];
+var ELECTIVES_ = ["Mathematics", "Biology", "Chemistry", "Physics", "CRS/IRS", "Literature in English", "Economics", "Government", "Financial Accounting"];
+
+function handlePartnerRegisterStudent_(body, corr) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var auth = partnerFromToken_(ss, body.token);
+  if (auth.error) return auth.error;
+  var partner = auth.rec;
+  var s = body.student || {};
+
+  var cfg = readValidatedSettings_();
+  if (!cfg.valid) {
+    return jsonResponse_({ ok: false, code: "CONFIG_INVALID", message: "Registration is temporarily unavailable. Try again later." });
+  }
+  if (cfg.registrationState !== "OPEN") {
+    return jsonResponse_({ ok: false, code: cfg.registrationState, message: cfg.stateMessage || "Registration is not open right now." });
+  }
+
+  var fieldErrors = {};
+  var fullName = cleanName_(s.fullName);
+  if (!fullName) fieldErrors.fullName = "Enter the student's full name.";
+  var phone = canonicalNgPhone_(s.whatsapp);
+  if (!phone) fieldErrors.whatsapp = "Enter the student's WhatsApp number, e.g. 08012345678.";
+  var department = String(s.department || "");
+  if (PARTNER_DEPARTMENTS.indexOf(department) === -1) fieldErrors.department = "Choose Science, Arts or Commercial.";
+  var subjects = [];
+  if (Array.isArray(s.subjects)) {
+    for (var i = 0; i < s.subjects.length && subjects.length < 3; i++) {
+      var sub = String(s.subjects[i]);
+      if (ELECTIVES_.indexOf(sub) !== -1 && subjects.indexOf(sub) === -1) subjects.push(sub);
+    }
+  }
+  var state = String(s.state || "").trim();
+  if (ALLOWED_STATES_NG.indexOf(state) === -1) fieldErrors.state = "Select the student's state.";
+  var months = Number(s.months);
+  var plan = null;
+  for (var p = 0; p < cfg.plans.length; p++) {
+    if (cfg.plans[p].months === months) plan = cfg.plans[p];
+  }
+  if (!plan || months < 2) fieldErrors.months = "Choose 2, 3 or 4 months.";
+  else if (!plan.available) fieldErrors.months = "The " + months + "-month plan is no longer available. Choose fewer months.";
+  var txRef = shortText_(s.transactionRef, 40);
+  if (!/^[A-Za-z0-9][A-Za-z0-9 \/_.-]{3,39}$/.test(txRef)) fieldErrors.transactionRef = "Enter the transaction reference from your transfer receipt.";
+  var shot = decodeImage_(s.screenshot, 900000);
+  if (!shot) fieldErrors.screenshot = "Upload the payment screenshot (JPG or PNG).";
+  if (s.declaration !== true) fieldErrors.declaration = "Tick the declaration to continue.";
+  if (phone && phone === partner.phone) fieldErrors.whatsapp = "Use the student's own WhatsApp number, not yours.";
+
+  if (Object.keys(fieldErrors).length) {
+    return jsonResponse_({ ok: false, code: "VALIDATION", message: "Please correct the highlighted fields.", fieldErrors: fieldErrors });
+  }
+  if (!attemptAllowed_("preg|" + partner.id, 40, 3600)) return rateLimited_();
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return jsonResponse_({ ok: false, code: "BUSY", message: "We are busy right now. Please try again in a minute." });
+  }
+  try {
+    var rows = readRegistrationRows_(ss);
+    for (var k = 0; k < rows.length; k++) {
+      if (String(rows[k][3] || "").trim() === phone && String(rows[k][14] || "").trim().toLowerCase() !== "rejected") {
+        var dup = "This student is already registered (" + rows[k][0] + "). Check the Verify page before collecting any money.";
+        return jsonResponse_({ ok: false, code: "DUPLICATE", message: dup, fieldErrors: { whatsapp: dup } });
+      }
+    }
+    var regSheet = ss.getSheetByName("Registrations");
+    ensureCampaignHeaders_(regSheet);
+    var registrationId = allocateUniqueRegistrationId_(regSheet);
+    var shotUrl = saveUpload_(shot, "payment_" + registrationId + "_" + partner.id);
+    var lagosTimestamp = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm:ss");
+    regSheet.appendRow([
+      registrationId,
+      lagosTimestamp,
+      sanitizeSheetCell_(fullName),
+      sanitizeSheetCell_(phone),
+      "",
+      "",
+      state,
+      "",
+      sanitizeSheetCell_(["Use of English"].concat(subjects).join(", ")),
+      sanitizeSheetCell_(plan.name),
+      plan.months,
+      sanitizeSheetCell_(plan.startCycleLabel),
+      sanitizeSheetCell_(plan.accessEndLabel),
+      plan.totalAmountNgn,
+      "Pending",
+      "Yes",
+      "",
+      "Not Granted",
+      "partner", "", "", "", "",
+      "",
+      "",
+      REFERRAL_SOURCES.partner,
+      "",
+      "",
+      partner.id,
+      "",
+      department,
+      sanitizeSheetCell_(txRef),
+      shotUrl,
+      "Partner dashboard"
+    ]);
+    SpreadsheetApp.flush();
+    return jsonResponse_({
+      ok: true,
+      data: {
+        registrationId: registrationId,
+        firstName: fullName.split(" ")[0],
+        months: plan.months,
+        amountNgn: plan.totalAmountNgn,
+        status: "pending"
+      }
+    });
+  } catch (err) {
+    logSafeError_("partnerRegisterStudent", "SERVER_ERROR", corr);
+    return jsonResponse_({ ok: false, code: "SERVER_ERROR", message: "We could not save this student. Check the My Students list before trying again." });
+  } finally {
+    lock.releaseLock();
+  }
 }

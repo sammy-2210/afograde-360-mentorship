@@ -90,7 +90,8 @@ function RegistrationResult({ data }: { data: RegistrationVerification }) {
   if (data.status === "verified") {
     return (
       <p className={`${styles.result} ${styles.ok}`}>
-        ✅ Registered: <strong>{data.firstName}</strong>, {data.months} months.
+        ✅ Registered: <strong>{data.firstName}</strong>
+        {data.department ? `, ${data.department}` : ""}, {data.months} months.
         Status: <strong>Verified</strong>. {by}
       </p>
     );
@@ -128,7 +129,7 @@ export function PartnerCheck() {
     }
     setBusy(true);
     setError("");
-    const res = await verifyPartner(pid);
+    const res = await verifyPartner(pid, true);
     setBusy(false);
     if (res.ok) setData(res.data);
     else {
@@ -162,10 +163,16 @@ export function PartnerCheck() {
         {error ? <p className={`${styles.result} ${styles.bad}`}>{error}</p> : null}
         {data ? (
           data.found && data.status === "approved" ? (
-            <p className={`${styles.result} ${styles.ok}`}>
-              ✅ <strong>{data.partnerId}</strong>: {data.displayName} is an
-              Approved AFOGRADE Partner.
-            </p>
+            <div className={`${styles.result} ${styles.ok} ${styles.partnerResult}`}>
+              {data.photoDataUrl ? (
+                <img src={data.photoDataUrl} alt={`Photo of ${data.displayName}`} className={styles.partnerPhoto} />
+              ) : null}
+              <p>
+                ✅ <strong>{data.partnerId}</strong>: {data.displayName} is an
+                Approved AFOGRADE Partner. Make sure the person in front of you matches
+                this photo.
+              </p>
+            </div>
           ) : (
             <p className={`${styles.result} ${styles.bad}`}>
               ❌ <strong>{data.partnerId}</strong>:{" "}
