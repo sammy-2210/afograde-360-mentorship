@@ -1,4 +1,8 @@
+"use client";
+
 import { SCHEDULE_CONFIG } from "@/config/programme";
+import { PRICE_RISE } from "@/config/pricing";
+import { usePriceClock } from "./usePriceClock";
 import { formatNaira } from "@/lib/validation";
 import styles from "./PriceTags.module.css";
 
@@ -11,11 +15,10 @@ interface PriceTagsProps {
   tone?: "dark" | "light";
 }
 
-// The late-registration penalty block was removed for the Christmas Impact
-// Campaign (price stays ₦1,500/month). lateMonthlyFeeNgn is kept in config.
-const { valueMonthlyFeeNgn, monthlyFeeNgn } = SCHEDULE_CONFIG;
+const { valueMonthlyFeeNgn } = SCHEDULE_CONFIG;
 
 export function PriceTags({ tone = "light" }: PriceTagsProps) {
+  const { monthlyNgn, risen } = usePriceClock(60_000);
   return (
     <div className={`${styles.wrap} ${tone === "dark" ? styles.dark : styles.light}`}>
       <p className={styles.worth}>
@@ -23,10 +26,17 @@ export function PriceTags({ tone = "light" }: PriceTagsProps) {
       </p>
 
       <p className={styles.nowRow}>
-        <span className={styles.nowPrice}>{formatNaira(monthlyFeeNgn)}</span>
+        <span className={styles.nowPrice}>{formatNaira(monthlyNgn)}</span>
         <span className={styles.nowUnit}>/ month</span>
         <span className={styles.nowTag}>Affordable price now</span>
       </p>
+
+      {risen ? null : (
+        <p className={styles.worth}>
+          Goes up to <strong>{formatNaira(PRICE_RISE.afterNgn)}/month</strong> on{" "}
+          {PRICE_RISE.riseDayLabel}
+        </p>
+      )}
 
     </div>
   );

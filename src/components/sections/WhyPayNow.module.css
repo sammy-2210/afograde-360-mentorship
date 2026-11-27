@@ -1,0 +1,135 @@
+.timer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 auto 28px;
+}
+
+.timerLabel {
+  flex-basis: 100%;
+  text-align: center;
+  font-weight: 800;
+  color: #d10000;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 72px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: #0a4a0a;
+  color: #fff;
+}
+
+.value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  position: relative;
+  padding: 20px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(10, 74, 10, 0.14);
+  box-shadow: 0 6px 18px rgba(10, 46, 10, 0.06);
+}
+
+.num {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  font-size: 2rem;
+  font-weight: 800;
+  color: rgba(10, 74, 10, 0.12);
+}
+
+.tag {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #d10000;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: #0a2e0a;
+}
+
+.text {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--afograde-ink-muted, #4a5a4a);
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 520px;
+  margin: 28px auto 0;
+}
+
+.compare p {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: #eaf6ea;
+  color: #0a2e0a;
+  text-align: center;
+}
+
+.compare span {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.compare strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.compare small {
+  font-size: 0.75rem;
+}
+
+.compareLater {
+  background: #fdeaea !important;
+}
+
+.compareLater strong {
+  color: #d10000;
+}
+
+.cta {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}

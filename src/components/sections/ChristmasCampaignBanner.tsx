@@ -1,16 +1,15 @@
 "use client";
 
 import { CAMPAIGN_CONFIG } from "@/config/campaign";
+import { PRICE_RISE } from "@/config/pricing";
+import { usePriceClock } from "@/components/ui/usePriceClock";
 import { trackEvent } from "@/lib/analytics";
 import { formatNaira } from "@/lib/validation";
 import styles from "./ChristmasCampaign.module.css";
 
-const PARTNER_ENQUIRY_URL = `https://wa.me/${CAMPAIGN_CONFIG.proofWhatsAppNumber}?text=${encodeURIComponent(
-  "Hello AFOGRADE, I want to become an AFOGRADE Partner for the Christmas Impact Campaign. Please send me the sign-up details."
-)}`;
-
 /** Christmas Impact Campaign hero banner (replaces the old deadline countdown). */
 export function ChristmasCampaignBanner() {
+  const { monthlyNgn, minimumNgn, risen, left } = usePriceClock();
   return (
     <div className={styles.banner}>
       <span className={styles.dateTag}>{CAMPAIGN_CONFIG.tagLabel}</span>
@@ -34,26 +33,42 @@ export function ChristmasCampaignBanner() {
           </a>
         </div>
         <div className={styles.card}>
-          <p className={styles.cardEyebrow}>For Partners</p>
+          <p className={styles.cardEyebrow}>{risen ? "New price" : "Price goes up soon"}</p>
           <p className={styles.cardText}>
-            Know UTME students? Get them into the tutorial and earn{" "}
-            <strong>{formatNaira(CAMPAIGN_CONFIG.partnerShareNgn)} per student, every month.</strong>
+            {risen ? (
+              <>
+                The price is now <strong>{formatNaira(PRICE_RISE.afterNgn)}/month</strong>.
+                Classes are running. Join now and don&apos;t fall further behind.
+              </>
+            ) : (
+              <>
+                <strong>{formatNaira(PRICE_RISE.beforeNgn)}/month</strong> ends{" "}
+                {PRICE_RISE.lastDayLabel} at midnight. From {PRICE_RISE.riseDayLabel} it is{" "}
+                <strong>{formatNaira(PRICE_RISE.afterNgn)}/month</strong>.
+                {left ? (
+                  <span className={styles.riseTimer} role="timer">
+                    {" "}
+                    {left.days > 0 ? `${left.days}d ` : ""}
+                    {left.hours}h {String(left.minutes).padStart(2, "0")}m{" "}
+                    {String(left.seconds).padStart(2, "0")}s left
+                  </span>
+                ) : null}
+              </>
+            )}
           </p>
           <a
-            href={PARTNER_ENQUIRY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#why-pay-now"
             className={`${styles.cardButton} ${styles.cardButtonAlt}`}
-            onClick={() => trackEvent("whatsapp_cta_clicked", { cta_location: "campaign_partner" })}
+            onClick={() => trackEvent("register_cta_clicked", { cta_location: "campaign_price_rise" })}
           >
-            Become a Partner
+            {risen ? "Why start now" : "Why pay now"}
           </a>
         </div>
       </div>
 
       <p className={styles.priceLine}>
-        Pay just <strong>{formatNaira(1500)}/month</strong> · Minimum{" "}
-        <strong>{formatNaira(3000)}</strong> (2 months)
+        Pay {risen ? "" : "just "}<strong>{formatNaira(monthlyNgn)}/month</strong> · Minimum{" "}
+        <strong>{formatNaira(minimumNgn)}</strong> (2 months)
       </p>
       <p className={styles.mission}>{CAMPAIGN_CONFIG.missionLine}</p>
     </div>

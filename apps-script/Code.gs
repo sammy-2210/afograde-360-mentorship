@@ -12,6 +12,13 @@ var MAX_BODY_BYTES = 16384;
 var DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes (PRD Section 11.3)
 // Used when the Settings sheet has no REGISTRATION_DEADLINE_ISO row.
 var DEFAULT_REGISTRATION_DEADLINE_ISO = "2026-11-26T23:59:00+01:00";
+// Price rise: from this moment new registrations are charged
+// DEFAULT_PRICE_AFTER_RISE_NGN per month. Staff can override both on the
+// Settings sheet with PRICE_RISE_AT_ISO and PRICE_AFTER_RISE_NGN (set
+// PRICE_RISE_AT_ISO to OFF to keep MONTHLY_PRICE_NGN). Keep in step with
+// PRICE_RISE in src/config/pricing.ts.
+var DEFAULT_PRICE_RISE_AT_ISO = "2026-11-30T00:00:00+01:00";
+var DEFAULT_PRICE_AFTER_RISE_NGN = 2500;
 
 // Christmas Impact Campaign: referral + partner columns appended after Notes (25).
 var CAMPAIGN_HEADERS = ["Heard About Us", "Referrer Name", "Referrer WhatsApp", "Partner ID", "Referral Code"];
@@ -588,6 +595,18 @@ function validateStudentFields_(raw, cfg) {
   };
 }
 
+/**
+ * The monthly price to charge now: the sheet's MONTHLY_PRICE_NGN until the
+ * price-rise moment, then the post-rise price. Already-recorded
+ * registrations keep the amount they were given.
+ */
+function priceAfterRise_(map, basePrice, nowMs) {
+  var riseMs = Date.parse(map.PRICE_RISE_AT_ISO || DEFAULT_PRICE_RISE_AT_ISO);
+  if (isNaN(riseMs) || nowMs < riseMs) return basePrice;
+  var after = parseInt(map.PRICE_AFTER_RISE_NGN || String(DEFAULT_PRICE_AFTER_RISE_NGN), 10);
+  return isNaN(after) || after <= 0 ? basePrice : after;
+}
+
 function readValidatedSettings_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName("Settings");
@@ -618,6 +637,7 @@ function readValidatedSettings_() {
 
   var monthlyPrice = parseInt(map.MONTHLY_PRICE_NGN || "0", 10);
   if (isNaN(monthlyPrice) || monthlyPrice <= 0) return { valid: false };
+  monthlyPrice = priceAfterRise_(map, monthlyPrice, Date.now());
 
   var accountNum = map.BANK_ACCOUNT_NUMBER || "";
   if (!/^\d{10}$/.test(accountNum) || !map.BANK_NAME || !map.BANK_ACCOUNT_NAME) {

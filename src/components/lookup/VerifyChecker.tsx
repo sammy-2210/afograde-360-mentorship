@@ -82,16 +82,11 @@ function RegistrationResult({ data }: { data: RegistrationVerification }) {
       </p>
     );
   }
-  const by = data.partnerId
-    ? `Registered by Partner ${data.partnerId}${
-        data.partnerFirstName ? ` (${data.partnerFirstName})` : ""
-      }.`
-    : "Registered directly.";
   if (data.status === "verified") {
     return (
       <p className={`${styles.result} ${styles.ok}`}>
         ✅ Registered: <strong>{data.firstName}</strong>, {data.months} months.
-        Status: <strong>Verified</strong>. {by}
+        Status: <strong>Verified</strong>.
       </p>
     );
   }
@@ -107,7 +102,7 @@ function RegistrationResult({ data }: { data: RegistrationVerification }) {
   return (
     <p className={`${styles.result} ${styles.wait}`}>
       ⏳ <strong>{data.firstName}</strong>, your registration is pending
-      verification. Check again later. {by}
+      verification. Check again later.
     </p>
   );
 }

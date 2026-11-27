@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useCountdownOver } from "@/components/ui/DeadlineCountdown";
+import { PRICE_RISE } from "@/config/pricing";
+import { usePriceClock } from "@/components/ui/usePriceClock";
 import styles from "./Sections.module.css";
 
 interface PlansSectionProps {
@@ -21,13 +23,18 @@ interface PlansSectionProps {
 
 export function PlansSection({ serverConfig, onSelectPlan }: PlansSectionProps) {
   const countdownOver = useCountdownOver();
+  const { monthlyNgn, risen } = usePriceClock(60_000);
   const liveOfferedPlans = serverConfig
     ? presentOfferedPlans(serverConfig.plans)
     : [];
   const isLiveServerPlans = liveOfferedPlans.length > 0;
   const plansToDisplay: readonly PlanOption[] = isLiveServerPlans
     ? liveOfferedPlans
-    : REFERENCE_PLANS_OVERVIEW;
+    : REFERENCE_PLANS_OVERVIEW.map((plan) => ({
+        ...plan,
+        monthlyPriceNgn: monthlyNgn,
+        totalAmountNgn: monthlyNgn * plan.months,
+      }));
 
   const canSelectLivePlan =
     serverConfig?.registrationState === "OPEN" && isLiveServerPlans;
@@ -39,8 +46,12 @@ export function PlansSection({ serverConfig, onSelectPlan }: PlansSectionProps) 
           eyebrow="Plans & Pricing"
           title="Simple, Affordable Monthly Mentorship Plans"
           lead={`Every plan is priced at ${formatNaira(
-            SCHEDULE_CONFIG.monthlyFeeNgn
+            monthlyNgn
           )} per programme month, with plans from 2 to 4 months. ${
+            risen
+              ? ""
+              : `The price goes up to ${formatNaira(PRICE_RISE.afterNgn)} on ${PRICE_RISE.riseDayLabel}. `
+          }${
             countdownOver
               ? "Registration is still open."
               : `Registration closes ${SCHEDULE_CONFIG.registrationDeadlineLabel}.`

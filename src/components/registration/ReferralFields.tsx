@@ -22,9 +22,14 @@ interface ReferralFieldsProps {
   validateBlurField: (field: RegistrationFieldName) => void;
 }
 
+/** Partner programme is paused; set true to bring the Partner ID option back. */
+const PARTNERS_ENABLED = false;
+
 const SOURCE_OPTIONS: { value: Exclude<ReferralSource, "">; label: string }[] = [
   { value: "friend", label: "Invited by a friend" },
-  { value: "partner", label: "Registered by an AFOGRADE Partner" },
+  ...(PARTNERS_ENABLED
+    ? [{ value: "partner" as const, label: "Registered by an AFOGRADE Partner" }]
+    : []),
   { value: "social", label: "Social media" },
   { value: "other", label: "Other" },
 ];
@@ -49,7 +54,7 @@ export function ReferralFields({
   // Look the Partner ID up as soon as it is complete, so the student sees the
   // partner's name (or "not found") before submitting.
   useEffect(() => {
-    if (values.referralSource !== "partner") return;
+    if (!PARTNERS_ENABLED || values.referralSource !== "partner") return;
     const id = normalizePartnerId(values.partnerId);
     if (!PARTNER_ID_PATTERN.test(id)) {
       lastChecked.current = "";
@@ -215,7 +220,7 @@ export function ReferralFields({
         </div>
       ) : null}
 
-      {values.referralSource === "partner" ? (
+      {PARTNERS_ENABLED && values.referralSource === "partner" ? (
         <div className={styles.fieldGroup}>
           <label htmlFor="field-partnerId" className={styles.label}>
             Partner ID

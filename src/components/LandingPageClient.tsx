@@ -17,6 +17,7 @@ import { ObjectivesSection } from "@/components/sections/ObjectivesSection";
 import { ReferralSection } from "@/components/sections/ReferralSection";
 import { RewardsSection } from "@/components/sections/RewardsSection";
 import { TrackRecordSection } from "@/components/sections/TrackRecordSection";
+import { WhyPayNowSection } from "@/components/sections/WhyPayNowSection";
 import { FloatingWhatsAppButton } from "@/components/ui/FloatingWhatsAppButton";
 
 export function LandingPageClient() {
@@ -33,6 +34,7 @@ export function LandingPageClient() {
           utmeExamDateIso={controller.machine.serverConfig?.utmeExamDateIso}
           utmeExamDateConfirmed={controller.machine.serverConfig?.utmeExamDateConfirmed}
         />
+        <WhyPayNowSection utmeExamDateIso={controller.machine.serverConfig?.utmeExamDateIso} />
         <ObjectivesSection />
         <BenefitsSection />
         <TrackRecordSection

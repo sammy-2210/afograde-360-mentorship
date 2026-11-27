@@ -233,3 +233,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.riseTimer {
+  display: block;
+  margin-top: 6px;
+  font-weight: 800;
+  color: #d10000;
+  font-variant-numeric: tabular-nums;
+}

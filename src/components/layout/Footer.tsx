@@ -151,7 +151,7 @@ export function Footer({ socialLinks, isSubpage = false }: FooterProps) {
               <li>
                 <Link href="/verify/" className={styles.footerLink}>
                   <span className={styles.footerLinkText}>
-                    Verify My Registration / Partner ID
+                    Verify My Registration
                   </span>
                 </Link>
               </li>

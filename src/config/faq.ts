@@ -16,37 +16,13 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "faq-can-i-still-register",
     question: "Can I still register?",
     answer:
-      "Yes. Registration is open through the Christmas Impact Campaign (1st – 31st December 2026). Register directly on this website, through a friend's invitation, or through an approved AFOGRADE Partner. The price is ₦1,500 per month, minimum ₦3,000 for 2 months.",
+      "Yes. Registration is open through the Christmas Impact Campaign (1st – 31st December 2026). Register directly on this website or through a friend's invitation. The price is ₦1,500 per month (minimum ₦3,000 for 2 months) until Sunday, 29 November. From 30 November it is ₦2,500 per month (minimum ₦5,000 for 2 months).",
   },
   {
     id: "faq-free-months",
     question: "How does the referral programme work, and when do I get my free month(s)?",
     answer:
       "Invite friends to register. When they choose “Invited by a friend” and enter your name and WhatsApp number (or use your personal invite link), they count for you. A friend counts after they pay for at least 2 months and AFOGRADE verifies the payment. 5 verified friends = 1 month free, 10 = 2 months, 15 = 3 months, 20 = the full programme. Check your count on the Check My Referrals page; AFOGRADE contacts you on WhatsApp to apply your free months once you reach a reward level.",
-  },
-  {
-    id: "faq-partner-price",
-    question: "Why does a partner charge ₦3,000 per month?",
-    answer:
-      "Registering directly on this website costs ₦1,500 per month. Approved AFOGRADE Partners charge ₦3,000 per month because they provide personal follow-up and handle your registration for you. Partners may never charge more than ₦3,000 per month.",
-  },
-  {
-    id: "faq-partner-genuine",
-    question: "How do I know a partner is genuine?",
-    answer:
-      "Ask for their Partner ID (for example AFG-P012) and check it on our Verify page before you pay. Only approved AFOGRADE Partners with a valid Partner ID can register students.",
-  },
-  {
-    id: "faq-paid-partner-not-registered",
-    question: "I paid a partner but I'm not registered. What do I do?",
-    answer:
-      "Check your registration on the Verify page with your WhatsApp number. If no registration is found, contact AFOGRADE immediately on WhatsApp 0806 640 2077 with your payment receipt and the partner's name or ID.",
-  },
-  {
-    id: "faq-partner-earnings",
-    question: "How do partners get paid?",
-    answer:
-      "Partners collect ₦3,000 per month from each student, send AFOGRADE's ₦1,500 share, and keep ₦1,500 per student per month. To become a partner, tap “Become a Partner” and message AFOGRADE on WhatsApp.",
   },
   {
     id: "faq-eligibility",
@@ -58,7 +34,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "faq-pricing-plans",
     question: "How much does the mentorship cost and what plans are available?",
     answer:
-      "The subscription rate is ₦1,500 per programme month. Depending on when you join and which programme cycles remain open on the server, you can select from available 2-month (₦3,000), 3-month (₦4,500), or full 4-month (₦6,000) plans. The 4-month plan is our most recommended option because it covers every programme cycle. Plans cover fixed programme cycles without mid-cycle proration.",
+      "The subscription rate is ₦1,500 per programme month until Sunday, 29 November, and ₦2,500 per programme month from 30 November. You pay the price shown when you register. Depending on when you join and which programme cycles remain open on the server, you can select from available 2-month, 3-month or full 4-month plans (₦3,000, ₦4,500 or ₦6,000 at ₦1,500/month; ₦5,000, ₦7,500 or ₦10,000 at ₦2,500/month). The 4-month plan is our most recommended option because it covers every programme cycle. Plans cover fixed programme cycles without mid-cycle proration.",
   },
   {
     id: "faq-subjects",

@@ -273,7 +273,7 @@ export const SCHEDULE_CONFIG = {
     },
   ],
   cyclePricingRuleNotice:
-    "Subscription fee is ₦1,500 per programme month across 2- to 4-month plans. Plan availability and covered cycles are determined automatically by the server date and approved cycle cutoff schedule (fixed cycle coverage; no mid-cycle proration unless explicitly announced).",
+    "Subscription fee is ₦1,500 per programme month until 29 November 2026 and ₦2,500 per programme month from 30 November 2026, across 2- to 4-month plans. Plan availability and covered cycles are determined automatically by the server date and approved cycle cutoff schedule (fixed cycle coverage; no mid-cycle proration unless explicitly announced).",
 } as const;
 
 /** True once the countdown has reached zero (whether or not the form closes). */

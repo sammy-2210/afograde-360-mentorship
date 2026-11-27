@@ -1,3 +1,6 @@
+import { monthlyPriceAt } from "./pricing.ts";
+import { formatNaira } from "../lib/validation.ts";
+
 /**
  * Christmas Impact Campaign + referral programme settings.
  * Staff-editable values (UTME date) also live in the Settings sheet; the
@@ -13,10 +16,6 @@ export const CAMPAIGN_CONFIG = {
   /** Estimate until JAMB announces it; staff override via UTME_EXAM_DATE_ISO. */
   utmeExamDateIso: "2027-04-17T08:00:00+01:00",
   utmeExamDateConfirmed: false,
-  /** What partners earn per student per month (display only). */
-  partnerShareNgn: 1500,
-  /** What partners may charge per month (display only). */
-  partnerMaxChargeNgn: 3000,
   siteUrl: "https://www.afogradementorshipseries.com/",
   proofWhatsAppNumber: "2348066402077",
   proofWhatsAppDisplay: "0806 640 2077",
@@ -37,10 +36,9 @@ export const REFERRAL_TIERS: readonly ReferralTier[] = [
 ];
 
 export const REFERRAL_RULES: readonly string[] = [
-  "A friend only counts after they pay for at least 2 months (₦3,000) and AFOGRADE verifies the payment.",
+  "A friend only counts after they pay for at least 2 months and AFOGRADE verifies the payment.",
   "Each friend can only count once, for one person.",
   "Your friend must choose “Invited by a friend” and enter your name and WhatsApp number (or use your invite link).",
-  "Students registered by an AFOGRADE Partner do not count as friend referrals.",
   "AFOGRADE contacts you on WhatsApp to apply your free months once you reach a reward level.",
 ];
 
@@ -53,7 +51,7 @@ export function buildInviteMessage(referrerName: string, referrerWhatsapp: strin
     : `Register here and choose 'Invited by a friend', then put my name: ${name}${
         number ? ` and my WhatsApp number: ${number}` : ""
       }. ${CAMPAIGN_CONFIG.siteUrl}`;
-  return `Join me in the AFOGRADE 360+ Mentorship Series for UTME 2027! Just ₦1,500/month. ${howTo}`;
+  return `Join me in the AFOGRADE 360+ Mentorship Series for UTME 2027! Just ${formatNaira(monthlyPriceAt(Date.now()))}/month. ${howTo}`;
 }
 
 export function whatsappShareUrl(text: string): string {
