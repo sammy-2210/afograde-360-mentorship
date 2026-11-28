@@ -14,7 +14,7 @@ export const CAMPAIGN_CONFIG = {
   missionLine:
     "Building 5,000 UTME Aspirants to score high in the 2027 UTME. Be part of the Pacesetters today!",
   /** Estimate until JAMB announces it; staff override via UTME_EXAM_DATE_ISO. */
-  utmeExamDateIso: "2027-04-17T08:00:00+01:00",
+  utmeExamDateIso: "2027-03-13T00:00:00+01:00",
   utmeExamDateConfirmed: false,
   siteUrl: "https://www.afogradementorshipseries.com/",
   proofWhatsAppNumber: "2348066402077",
