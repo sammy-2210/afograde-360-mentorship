@@ -161,6 +161,21 @@ export function Footer({ socialLinks, isSubpage = false }: FooterProps) {
                 </Link>
               </li>
               <li>
+                <Link href="/partners/" className={styles.footerLink}>
+                  <span className={styles.footerLinkText}>Become a Partner</span>
+                </Link>
+              </li>
+              <li>
+                <Link href="/partners/dashboard/" className={styles.footerLink}>
+                  <span className={styles.footerLinkText}>Partner Login</span>
+                </Link>
+              </li>
+              <li>
+                <Link href="/partner-terms/" className={styles.footerLink}>
+                  <span className={styles.footerLinkText}>Partner Terms</span>
+                </Link>
+              </li>
+              <li>
                 <Link href="/privacy/" className={styles.footerLink}>
                   <span className={styles.footerLinkText}>
                     Privacy Notice &amp; Data Protection

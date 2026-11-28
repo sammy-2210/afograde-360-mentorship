@@ -567,6 +567,7 @@ export interface RegistrationVerification {
   firstName?: string;
   months?: number;
   status?: "verified" | "pending" | "rejected";
+  department?: string;
   partnerId?: string;
   partnerFirstName?: string;
 }
@@ -581,7 +582,7 @@ export interface PartnerVerification {
 const LOOKUP_UNAVAILABLE =
   "We could not check right now. Please try again in a minute or message AFOGRADE on WhatsApp.";
 
-async function postLookup(body: Record<string, string>): Promise<LookupResult<Record<string, unknown>>> {
+async function postLookup(body: Record<string, string | boolean>): Promise<LookupResult<Record<string, unknown>>> {
   if (!isAppsScriptConfigured()) return { ok: false, message: LOOKUP_UNAVAILABLE };
   try {
     const response = await fetchWithTimeout(
@@ -641,6 +642,7 @@ export async function verifyRegistration(
       found: d.found === true,
       firstName: str(d.firstName, 30),
       months: num(d.months),
+      department: str(d.department, 20),
       status:
         status === "verified" || status === "rejected" ? status : "pending",
       partnerId: str(d.partnerId, 20),
@@ -662,6 +664,222 @@ export async function verifyPartner(partnerId: string): Promise<LookupResult<Par
       displayName: str(d.displayName),
       status:
         status === "approved" || status === "suspended" ? status : "not_approved",
+    },
+  };
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Partner Programme (sign-up, login, dashboard, register a student)
+ * ------------------------------------------------------------------ */
+
+export type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: string; message: string; fieldErrors?: Record<string, string> };
+
+const ACTION_TIMEOUT_MS = 30000;
+
+async function postAction(
+  body: Record<string, unknown>,
+  timeoutMs = ACTION_TIMEOUT_MS
+): Promise<ActionResult<Record<string, unknown>>> {
+  if (!isAppsScriptConfigured()) return { ok: false, code: "CONFIG_INVALID", message: LOOKUP_UNAVAILABLE };
+  try {
+    const response = await fetchWithTimeout(
+      PUBLIC_ENV.appsScriptUrl,
+      {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body),
+      },
+      timeoutMs
+    );
+    if (!response.ok) return { ok: false, code: "SERVER_ERROR", message: LOOKUP_UNAVAILABLE };
+    const parsed: unknown = await response.json();
+    if (isRecord(parsed) && parsed.ok === true && isRecord(parsed.data)) {
+      return { ok: true, data: parsed.data };
+    }
+    const fieldErrors: Record<string, string> = {};
+    if (isRecord(parsed) && isRecord(parsed.fieldErrors)) {
+      for (const [k, v] of Object.entries(parsed.fieldErrors)) {
+        if (typeof v === "string") fieldErrors[k] = v.slice(0, 200);
+      }
+    }
+    return {
+      ok: false,
+      code: isRecord(parsed) && typeof parsed.code === "string" ? parsed.code : "UNKNOWN",
+      message:
+        isRecord(parsed) && typeof parsed.message === "string" && parsed.message.trim()
+          ? parsed.message.trim().slice(0, 240)
+          : LOOKUP_UNAVAILABLE,
+      fieldErrors,
+    };
+  } catch {
+    return {
+      ok: false,
+      code: "NETWORK",
+      message:
+        "The connection dropped before we got an answer. Check your internet and try again; if you were submitting, check your list first so you don't send it twice.",
+    };
+  }
+}
+
+export interface PartnerApplication {
+  fullName: string;
+  phone: string;
+  whatsapp: string;
+  email: string;
+  businessName: string;
+  address: string;
+  lga: string;
+  state: string;
+  occupation: string;
+  /** Day and month of birth only (no year). */
+  birthDay: number;
+  birthMonth: number;
+  pin: string;
+  agreeTerms: boolean;
+}
+
+export function applyAsPartner(application: PartnerApplication, turnstileToken: string, honeypot: string) {
+  return postAction({ action: "partnerApply", application, turnstileToken, honeypot });
+}
+
+export interface PartnerStudentRow {
+  registrationId: string;
+  fullName: string;
+  maskedWhatsapp: string;
+  department: string;
+  months: number;
+  dateRegistered: string;
+  status: "verified" | "pending" | "rejected";
+  reason: string;
+  /** What the student paid the partner. */
+  amountNgn: number;
+  /** AFOGRADE's half, remitted by the partner. */
+  afogradeShareNgn: number;
+  /** The partner's half, counted once AFOGRADE confirms the remittance. */
+  earningsNgn: number;
+}
+
+export interface PartnerPlanOption {
+  months: number;
+  available: boolean;
+  totalAmountNgn: number;
+  afogradeShareNgn: number;
+}
+
+export interface PartnerDashboardData {
+  partner: { partnerId: string; fullName: string; state: string };
+  totals: {
+    registered: number;
+    verified: number;
+    pending: number;
+    rejected: number;
+    collectedNgn: number;
+    earnedNgn: number;
+    remittedNgn: number;
+    awaitingNgn: number;
+  };
+  students: PartnerStudentRow[];
+  plans: PartnerPlanOption[];
+  bankDetails: { bankName: string; accountName: string; accountNumber: string };
+  registrationOpen: boolean;
+}
+
+export function parsePartnerDashboard(d: Record<string, unknown>): PartnerDashboardData {
+  const p = isRecord(d.partner) ? d.partner : {};
+  const t = isRecord(d.totals) ? d.totals : {};
+  const b = isRecord(d.bankDetails) ? d.bankDetails : {};
+  const students = Array.isArray(d.students) ? d.students.filter(isRecord) : [];
+  const plans = Array.isArray(d.plans) ? d.plans.filter(isRecord) : [];
+  return {
+    partner: {
+      partnerId: str(p.partnerId, 20),
+      fullName: str(p.fullName),
+      state: str(p.state, 30),
+    },
+    totals: {
+      registered: num(t.registered),
+      verified: num(t.verified),
+      pending: num(t.pending),
+      rejected: num(t.rejected),
+      collectedNgn: num(t.collectedNgn),
+      earnedNgn: num(t.earnedNgn),
+      remittedNgn: num(t.remittedNgn),
+      awaitingNgn: num(t.awaitingNgn),
+    },
+    students: students.map((s) => {
+      const status = str(s.status);
+      return {
+        registrationId: str(s.registrationId, 20),
+        fullName: str(s.fullName),
+        maskedWhatsapp: str(s.maskedWhatsapp, 14),
+        department: str(s.department, 20),
+        months: num(s.months),
+        dateRegistered: str(s.dateRegistered, 10),
+        status: status === "verified" || status === "rejected" ? status : "pending",
+        reason: str(s.reason, 140),
+        amountNgn: num(s.amountNgn),
+        afogradeShareNgn: num(s.afogradeShareNgn),
+        earningsNgn: num(s.earningsNgn),
+      };
+    }),
+    plans: plans.map((pl) => ({
+      months: num(pl.months),
+      available: pl.available === true,
+      totalAmountNgn: num(pl.totalAmountNgn),
+      afogradeShareNgn: num(pl.afogradeShareNgn),
+    })),
+    bankDetails: {
+      bankName: str(b.bankName, 60),
+      accountName: str(b.accountName, 80),
+      accountNumber: /^\d{10}$/.test(str(b.accountNumber, 10)) ? str(b.accountNumber, 10) : "",
+    },
+    registrationOpen: d.registrationOpen === true,
+  };
+}
+
+/** `login` is a Partner ID (AFG-P001) or a WhatsApp number. */
+export async function partnerLogin(login: string, pin: string) {
+  const res = await postAction({ action: "partnerLogin", login, pin }, STATUS_TIMEOUT_MS * 2);
+  if (!res.ok) return res;
+  return {
+    ok: true as const,
+    data: { token: str(res.data.token, 80), dashboard: parsePartnerDashboard(res.data) },
+  };
+}
+
+export async function loadPartnerDashboard(token: string) {
+  const res = await postAction({ action: "partnerDashboard", token }, STATUS_TIMEOUT_MS * 2);
+  if (!res.ok) return res;
+  return { ok: true as const, data: parsePartnerDashboard(res.data) };
+}
+
+export interface PartnerStudentInput {
+  fullName: string;
+  whatsapp: string;
+  department: "Science" | "Arts" | "Commercial" | "";
+  subjects: string[];
+  state: string;
+  months: number;
+  /** Reference of the partner's transfer of AFOGRADE's share. */
+  transactionRef: string;
+  declaration: boolean;
+}
+
+export async function registerStudentAsPartner(token: string, student: PartnerStudentInput) {
+  const res = await postAction({ action: "partnerRegisterStudent", token, student });
+  if (!res.ok) return res;
+  return {
+    ok: true as const,
+    data: {
+      registrationId: str(res.data.registrationId, 20),
+      firstName: str(res.data.firstName, 30),
+      months: num(res.data.months),
+      amountNgn: num(res.data.amountNgn),
+      afogradeShareNgn: num(res.data.afogradeShareNgn),
+      partnerEarningsNgn: num(res.data.partnerEarningsNgn),
     },
   };
 }

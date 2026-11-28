@@ -14,6 +14,7 @@ import { FinalCtaSection } from "@/components/sections/FinalCtaSection";
 import { HeroSection } from "@/components/sections/HeroSection";
 import { HowItWorksSection } from "@/components/sections/HowItWorksSection";
 import { ObjectivesSection } from "@/components/sections/ObjectivesSection";
+import { PartnerCtaSection } from "@/components/sections/PartnerCtaSection";
 import { ReferralSection } from "@/components/sections/ReferralSection";
 import { RewardsSection } from "@/components/sections/RewardsSection";
 import { TrackRecordSection } from "@/components/sections/TrackRecordSection";
@@ -45,6 +46,7 @@ export function LandingPageClient() {
         <RegistrationSection controller={controller} />
         <ReferralSection />
         <RewardsSection />
+        <PartnerCtaSection />
         <ContactSection />
         <FaqSection />
         <FinalCtaSection />

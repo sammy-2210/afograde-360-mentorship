@@ -82,11 +82,17 @@ function RegistrationResult({ data }: { data: RegistrationVerification }) {
       </p>
     );
   }
+  const by = data.partnerId
+    ? `Registered by Partner ${data.partnerId}${
+        data.partnerFirstName ? ` (${data.partnerFirstName})` : ""
+      }.`
+    : "Registered directly.";
   if (data.status === "verified") {
     return (
       <p className={`${styles.result} ${styles.ok}`}>
-        ✅ Registered: <strong>{data.firstName}</strong>, {data.months} months.
-        Status: <strong>Verified</strong>.
+        ✅ Registered: <strong>{data.firstName}</strong>
+        {data.department ? `, ${data.department}` : ""}, {data.months} months.
+        Status: <strong>Verified</strong>. {by}
       </p>
     );
   }
@@ -102,7 +108,7 @@ function RegistrationResult({ data }: { data: RegistrationVerification }) {
   return (
     <p className={`${styles.result} ${styles.wait}`}>
       ⏳ <strong>{data.firstName}</strong>, your registration is pending
-      verification. Check again later.
+      verification. Check again later. {by}
     </p>
   );
 }
@@ -159,7 +165,7 @@ export function PartnerCheck() {
           data.found && data.status === "approved" ? (
             <p className={`${styles.result} ${styles.ok}`}>
               ✅ <strong>{data.partnerId}</strong>: {data.displayName} is an
-              Approved AFOGRADE Partner.
+              Approved AFOGRADE Partner. Make sure the name matches the person you are paying.
             </p>
           ) : (
             <p className={`${styles.result} ${styles.bad}`}>

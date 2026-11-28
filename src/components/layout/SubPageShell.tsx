@@ -12,10 +12,12 @@ interface SubPageShellProps {
   title: string;
   lead: string;
   children: ReactNode;
+  /** Wider content column, for tables and two-column forms. */
+  wide?: boolean;
 }
 
 /** Header + green banner + footer, shared by the small public pages. */
-export function SubPageShell({ badge, title, lead, children }: SubPageShellProps) {
+export function SubPageShell({ badge, title, lead, children, wide }: SubPageShellProps) {
   return (
     <>
       <header className={styles.header}>
@@ -43,7 +45,7 @@ export function SubPageShell({ badge, title, lead, children }: SubPageShellProps
         </div>
       </section>
       <main id="main-content" className={lookup.main}>
-        <div className={`container ${lookup.inner}`}>{children}</div>
+        <div className={`container ${lookup.inner} ${wide ? lookup.innerWide : ""}`}>{children}</div>
       </main>
       <Footer isSubpage />
       <FloatingWhatsAppButton />

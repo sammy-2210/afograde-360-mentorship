@@ -16,13 +16,25 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "faq-can-i-still-register",
     question: "Can I still register?",
     answer:
-      "Yes. Registration is open through the Christmas Impact Campaign (1st – 31st December 2026). Register directly on this website or through a friend's invitation. The price is ₦1,500 per month (minimum ₦3,000 for 2 months) until Sunday, 29 November. From 30 November it is ₦2,500 per month (minimum ₦5,000 for 2 months).",
+      "Yes. Registration is open through the Christmas Impact Campaign (1st – 31st December 2026). Register directly on this website, through a friend's invitation, or through an approved AFOGRADE Partner. The price is ₦1,500 per month (minimum ₦3,000 for 2 months) until Sunday, 29 November. From 30 November it is ₦2,500 per month (minimum ₦5,000 for 2 months).",
   },
   {
     id: "faq-free-months",
     question: "How does the referral programme work, and when do I get my free month(s)?",
     answer:
       "Invite friends to register. When they choose “Invited by a friend” and enter your name and WhatsApp number (or use your personal invite link), they count for you. A friend counts after they pay for at least 2 months and AFOGRADE verifies the payment. 5 verified friends = 1 month free, 10 = 2 months, 15 = 3 months, 20 = the full programme. Check your count on the Check My Referrals page; AFOGRADE contacts you on WhatsApp to apply your free months once you reach a reward level.",
+  },
+  {
+    id: "faq-partner-genuine",
+    question: "How do I know a partner is genuine?",
+    answer:
+      "Ask for their Partner ID (for example AFG-P012) and check it on our Verify page before you pay. Only approved AFOGRADE Partners with a valid Partner ID can register students.",
+  },
+  {
+    id: "faq-paid-partner-not-registered",
+    question: "I paid a partner but I'm not registered. What do I do?",
+    answer:
+      "Check your registration on the Verify page with your WhatsApp number. If no registration is found, contact AFOGRADE immediately on WhatsApp 0806 640 2077 with your payment receipt and the partner's name or ID.",
   },
   {
     id: "faq-eligibility",
